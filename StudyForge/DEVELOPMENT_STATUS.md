@@ -45,7 +45,7 @@ Final Phase 1.1 approval is pending. Phase 2 remains unauthorized until the proj
 - Primary branch: `main`
 - Remote state before push: empty
 - Local baseline: `2c8a85ed3b33f9c8fa4ced726d20abea83c1f24b`
-- Integration status: Initial push succeeded. Local `main` and `origin/main` are synchronized at `9e53bdcbc3428a7e115d54cac3842abcda47ad7f`.
+- Integration status: Initial push succeeded. Local `main` and `origin/main` are synchronized. The final remote hash is reported after verification.
 - Repository layout note: The existing Git root is the parent `D:\Code` directory, so the remote preserves `StudyForge/` as the project directory without rewriting history.
 
 ## Recommended next step
