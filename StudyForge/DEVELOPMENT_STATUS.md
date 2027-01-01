@@ -34,7 +34,7 @@ Phase 1.1 — Foundation remediation. The owner gave a conditional go for Phase 
 - The frontend currently uses local view state and a small API client. Feature persistence will be added with each module.
 
 ## Testing status
-Backend unit tests cover AI contracts and router behavior, with 4 tests passing. A FastAPI smoke test verified health, provider settings, and provider status responses. The frontend production bundle builds successfully with Vite. Frontend unit tests and end-to-end tests are not yet configured.
+Backend unit tests cover AI contracts, routing, provider status, API responses, and migrations, with 9 tests passing. Python compilation and API smoke checks pass. Frontend type-checking passes, Vitest runs 5 tests successfully, and the Vite production bundle builds successfully. No lint script exists yet.
 
 ## Current blockers
 Final Phase 1.1 approval is pending. Phase 2 remains unauthorized until the project owner reviews the remediation report and explicitly approves continuation.
