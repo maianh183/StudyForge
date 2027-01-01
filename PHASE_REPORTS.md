@@ -538,3 +538,31 @@ Overall recommendation: **CONDITIONAL GO**. Phase 2 implementation and verificat
 - Approval status: PENDING
 - Owner feedback: Phase 2 was authorized. Implementation is complete and the Git commit blocker is documented.
 - Approved follow-up actions: None yet.
+
+## Amendment — Repository Root Correction — 2027-01-02
+
+### Correction summary
+
+The original integration used the parent `D:\Code` Git root, which caused every remote path to be prefixed with `StudyForge/` and exposed unrelated sibling projects in the local worktree. The project owner approved a safe nested-repository migration.
+
+### Actions taken
+
+- Created Git metadata at `D:\Code\StudyForge\.git`.
+- Imported the existing parent commit objects as `legacy-parent-main` without rewriting them.
+- Created corrective commit `e7e1f7c7c4410c134b163b42bc98a4cdd5072540` with message `chore: correct repository root structure` and parent `a08abdc`.
+- Staged only project files from `StudyForge`, including hidden files such as `.gitignore` and `.env.example`.
+- Excluded local databases, storage, caches, virtual environments, generated dependencies, build outputs, and the unrelated `.github/modernize` automation directory.
+- Pushed `main` to `origin/main` as a fast-forward without force-push.
+
+### Verification
+
+- Local Git root is `D:\Code\StudyForge`.
+- Remote root contains `.env.example`, `.gitignore`, `AGENTS.md`, `PROJECT_CORE.md`, `DEVELOPMENT_STATUS.md`, `PHASE_REPORTS.md`, `README.md`, `backend/`, `frontend/`, and `pyproject.toml` directly.
+- `origin/main` resolves to `e7e1f7c7c4410c134b163b42bc98a4cdd5072540`.
+- Backend verification passed with 19 tests, Ruff, Python compilation, and Alembic head `0002_documents`.
+- Frontend verification passed with type-checking, 8 Vitest tests, ESLint, and production build.
+- No API keys, credentials, local databases, uploaded documents, virtual environments, or generated dependencies are tracked.
+
+### Impact and remaining issues
+
+Existing commit history remains available through the corrective commit’s parent. The parent `D:\Code\.git` and unrelated sibling files remain on disk and were not modified. Phase 2 review remains pending. Phase 3 has not started.

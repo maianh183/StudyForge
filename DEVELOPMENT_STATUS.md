@@ -1,7 +1,7 @@
 # Development Status
 
 ## Current phase
-Phase 2 — Document Processing. Phase 1.1 was approved and Phase 2 was authorized. The document pipeline, parser registry, persistence, APIs, functional document library UI, linting, and verification are complete. Phase 2 review is pending and Phase 3 remains unauthorized.
+Phase 2 — Document Processing. Phase 1.1 was approved and Phase 2 was authorized. The document pipeline, parser registry, persistence, APIs, functional document library UI, linting, verification, and repository-root correction are complete. Phase 2 review is pending and Phase 3 remains unauthorized.
 
 ## Completed
 - Created project requirements and agent guidance.
@@ -22,6 +22,8 @@ Phase 2 — Document Processing. Phase 1.1 was approved and Phase 2 was authoriz
 - Added PDF, DOCX, TXT, XLSX, CSV, and PPTX parsers with structured table preservation for CSV, XLSX, and DOCX.
 - Added document REST APIs and replaced the Documents placeholder with upload, drag-and-drop, paste, search, preview, rename, retry, and delete controls.
 - Added ESLint and Ruff lint commands to the development workflow.
+- Corrected the repository root so `D:\Code\StudyForge` is the local Git root and project files are at the GitHub repository root.
+- Preserved the existing parent commit history through corrective commit `e7e1f7c7c4410c134b163b42bc98a4cdd5072540` and pushed it fast-forward to `origin/main`.
 
 ## In progress
 - Final project-owner review of Phase 2.
@@ -49,8 +51,9 @@ Phase 2 review is pending. Phase 3 remains unauthorized until the project owner 
 - Primary branch: `main`
 - Remote state before push: empty
 - Local baseline: `2c8a85ed3b33f9c8fa4ced726d20abea83c1f24b`
-- Integration status: Initial push succeeded. Local `main` and `origin/main` are synchronized. The final remote hash is reported after verification.
-- Repository layout note: The existing Git root is the parent `D:\Code` directory, so the remote preserves `StudyForge/` as the project directory without rewriting history.
+- Corrected local Git root: `D:\Code\StudyForge`
+- Integration status: Root-level correction pushed successfully. Local `main` and `origin/main` are synchronized at `e7e1f7c7c4410c134b163b42bc98a4cdd5072540`.
+- Parent repository: `D:\Code\.git` remains untouched and unrelated sibling files were not moved or tracked.
 
 ## Recommended next step
 After final review approval, begin Phase 3 with the shared Quiz Engine and deterministic assessment.
