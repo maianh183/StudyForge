@@ -1,7 +1,7 @@
 # Development Status
 
 ## Current phase
-Phase 1.1 — Foundation remediation. The owner gave a conditional go for Phase 1 and required remediation before Phase 2. Type-checking, migrations, frontend tests, provider-status correctness, backend verification, Git hygiene, and reporting are now complete. Final owner approval remains pending.
+Phase 1.1 — Foundation remediation and repository integration. The owner gave a conditional go for Phase 1 and required remediation before Phase 2. Type-checking, migrations, frontend tests, provider-status correctness, backend verification, Git hygiene, reporting, and the initial GitHub integration are complete. Final owner approval remains pending.
 
 ## Completed
 - Created project requirements and agent guidance.
@@ -17,6 +17,7 @@ Phase 1.1 — Foundation remediation. The owner gave a conditional go for Phase 
 - Corrected provider status to distinguish registered, configured, enabled, implemented, operational, and unavailable states.
 - Added migration compatibility and provider API tests.
 - Created the Phase 1.1 remediation report and local baseline commit.
+- Connected `origin` to the official GitHub repository and renamed the primary branch to `main`.
 
 ## In progress
 - Final project-owner review of Phase 1.1 remediation.
@@ -38,6 +39,13 @@ Backend unit tests cover AI contracts, routing, provider status, API responses, 
 
 ## Current blockers
 Final Phase 1.1 approval is pending. Phase 2 remains unauthorized until the project owner reviews the remediation report and explicitly approves continuation.
+
+## Repository integration
+- Remote: `https://github.com/maianh183/StudyForge.git`
+- Primary branch: `main`
+- Remote state before push: empty
+- Local baseline: `2c8a85ed3b33f9c8fa4ced726d20abea83c1f24b`
+- Integration status: Push pending final documentation commit and remote verification.
 
 ## Recommended next step
 After final review approval, begin Phase 2 document processing with safe upload, extraction, source references, preview, and retry.

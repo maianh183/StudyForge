@@ -2,6 +2,8 @@
 
 StudyForge turns personal documents into structured courses and vocabulary practice. It is a local-first modular monolith with a FastAPI backend and React frontend.
 
+Official repository: [github.com/maianh183/StudyForge](https://github.com/maianh183/StudyForge)
+
 ## Features in the foundation
 - FastAPI health and provider settings/status API.
 - SQLite persistence foundation.
