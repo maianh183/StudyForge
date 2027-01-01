@@ -180,7 +180,7 @@ Overall recommendation: **CONDITIONAL GO**. Phase 1 is suitable as a foundation,
 - Start date: 2027-01-01
 - Completion date: 2027-01-01
 - Phase status: Complete, pending final project-owner approval
-- Related Git commits, if available: `b97d989259ee992e2d8b1746bdfbd1b3d2a7d59a` (`feat: establish application foundation`)
+- Related Git commits, if available: `2c8a85ed3b33f9c8fa4ced726d20abea83c1f24b` (`feat: establish application foundation`)
 
 ## 2. Planned Objectives
 
