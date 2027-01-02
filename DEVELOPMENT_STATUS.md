@@ -1,7 +1,7 @@
 # Development Status
 
 ## Current phase
-Phase 3 — Shared Quiz Engine. Phase 2 passed owner review after Git milestone verification. Phase 3 implementation is complete on `feat/phase-3-quiz-engine`. The project owner has authorized Phase 3 and has not authorized merging or Phase 4.
+Phase 3 — Shared Quiz Engine. Phase 2 passed owner review after Git milestone verification. Phase 3 implementation is complete on `feat/phase-3-quiz-engine` with final acceptance corrections under review. The project owner has authorized Phase 3 and has not authorized merging or Phase 4.
 
 ## Completed
 - Created project requirements and agent guidance.
@@ -28,7 +28,7 @@ Phase 3 — Shared Quiz Engine. Phase 2 passed owner review after Git milestone 
 - Implemented the provider-independent shared Quiz Engine with validated question contracts, persistent question banks, quiz definitions, snapshots, lifecycle states, deterministic assessment, answer-key protection, REST APIs, and synthetic verification content.
 - Added mandatory question types, secondary matching and ordering contracts, and explicit pending manual-review contracts for essay and code question types.
 - Replaced the Practice placeholder with a quiz library, player, answer persistence, immediate practice feedback, assessment submission, results, and retake-ready UI.
-- Added Alembic migration `0003_quiz` and backend/frontend tests for quiz validation, Unicode, scoring, snapshots, persistence, idempotency, answer protection, and Practice rendering.
+- Added Alembic migrations `0003_quiz` and `0004_quiz_acceptance`, including persisted deadlines and provisional result status, plus backend/frontend tests for validation, Unicode, scoring, snapshots, persistence, idempotency, expiration, answer protection, and Practice rendering.
 
 ## In progress
 - Phase 3 branch review and merge decision on `feat/phase-3-quiz-engine`. Phase 4 has not started.
@@ -46,10 +46,10 @@ Phase 3 — Shared Quiz Engine. Phase 2 passed owner review after Git milestone 
 - The frontend currently uses local view state and a small API client. Feature persistence will be added with each module.
 
 ## Testing status
-Backend tests pass with 21 tests. Ruff and Python compilation pass. Alembic reaches `0003_quiz` head. Frontend type-checking and ESLint pass. Vitest passes 4 files with 9 tests. The Vite production bundle passes.
+Backend tests pass with 29 tests. Ruff and Python compilation pass. Alembic reaches `0004_quiz_acceptance` head. Frontend type-checking and ESLint pass. Vitest passes 4 files with 10 tests. The Vite production bundle passes.
 
 ## Current blockers
-None identified for Phase 3 review. PDF table extraction improvement is scheduled before Phase 4 and is excluded from Phase 3.
+The connected GitHub integration cannot create pull requests and returned HTTP 403. Manual pull-request creation is required. PDF table extraction improvement is scheduled before Phase 4 and is excluded from Phase 3.
 
 ## Repository integration
 - Remote: `https://github.com/maianh183/StudyForge.git`
@@ -57,7 +57,7 @@ None identified for Phase 3 review. PDF table extraction improvement is schedule
 - Remote state before push: empty
 - Local baseline: `2c8a85ed3b33f9c8fa4ced726d20abea83c1f24b`
 - Corrected local Git root: `D:\Code\StudyForge`
-- Integration status: Root-level correction pushed successfully. Local `main` and `origin/main` are synchronized at `a6c4186f28c9db1bb2fde695d4aebaac7341b93e`.
+- Integration status: Root-level correction pushed successfully. Local `main` and `origin/main` are synchronized at `d07a4dbf3eb0c15ccf56921d3e3443c24561682b`.
 - Parent repository: `D:\Code\.git` remains untouched and unrelated sibling files were not moved or tracked.
 
 ## Recommended next step
@@ -66,8 +66,7 @@ Review the Phase 3 report and feature branch. Do not begin Phase 4 until the pro
 ## Phase 3 Git status
 - Feature branch: `feat/phase-3-quiz-engine`
 - Remote branch: `origin/feat/phase-3-quiz-engine`
-- Final pushed commit: `bd140e1`
+- Final pushed commit: pending final-acceptance commit
 - Working tree: clean and synchronized
 - Phase 4: not started, pending explicit owner approval
-
 
