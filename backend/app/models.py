@@ -100,6 +100,7 @@ class Quiz(Base):
     randomize_options: Mapped[bool] = mapped_column(nullable=False, default=False)
     time_limit_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     feedback_policy: Mapped[str] = mapped_column(String(32), nullable=False, default="AFTER_SUBMISSION")
+    archived: Mapped[bool] = mapped_column(default=False, server_default="0")
     scoring_policy: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
@@ -176,3 +177,38 @@ class QuestionAssessmentResult(Base):
     answer: Mapped[object | None] = mapped_column(JSON, nullable=True)
     correct_answer: Mapped[object | None] = mapped_column(JSON, nullable=True)
     explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class VocabularyBase:
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    data: Mapped[dict] = mapped_column(JSON)
+    source: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class VocabularyCollection(VocabularyBase, Base):
+    __tablename__ = "vocabulary_collections"
+
+
+class VocabularyEntry(VocabularyBase, Base):
+    __tablename__ = "vocabulary_entries"
+    collection_id: Mapped[str] = mapped_column(ForeignKey("vocabulary_collections.id"), index=True)
+    revision: Mapped[int] = mapped_column(default=1)
+
+
+class VocabularyQuestionLink(Base):
+    __tablename__ = "vocabulary_questions"
+    fingerprint: Mapped[str] = mapped_column(String(64), primary_key=True)
+    question_id: Mapped[str] = mapped_column(ForeignKey("questions.id"), unique=True)
+    # Immutable provenance survives source deletion.
+    entry_id: Mapped[str] = mapped_column(String(36), index=True)
+    revision: Mapped[int]
+    direction: Mapped[str] = mapped_column(String(32))
+
+
+class VocabularyQuiz(Base):
+    __tablename__ = "vocabulary_quizzes"
+    quiz_id: Mapped[str] = mapped_column(ForeignKey("quizzes.id"), primary_key=True)
+    collection_id: Mapped[str] = mapped_column(String(36), index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True)

@@ -27,19 +27,20 @@ class QuizService:
         options = db.scalars(select(QuestionOption).where(QuestionOption.question_id == question.id).order_by(QuestionOption.display_order)).all()
         return QuestionResponse(id=question.id, question_type=question.question_type, prompt=question.prompt, options=[QuestionOptionInput(id=o.option_key, label=o.label) for o in options], explanation=question.explanation, max_points=question.max_points, difficulty=question.difficulty, tags=question.tags or [], origin=question.origin, source_reference_id=question.source_reference_id, learning_context=question.learning_context, created_at=question.created_at, updated_at=question.updated_at)
 
-    def create_question(self, db: Session, data: QuestionCreate) -> QuestionResponse:
+    def create_question(self, db: Session, data: QuestionCreate, *, commit: bool = True) -> QuestionResponse:
         question = Question(question_type=data.question_type.value, prompt=data.prompt, answer_spec=data.answer_spec, explanation=data.explanation, max_points=data.max_points, difficulty=data.difficulty, tags=data.tags, origin=data.origin.value, source_reference_id=data.source_reference_id, learning_context=data.learning_context)
         db.add(question)
         db.flush()
         db.add_all([QuestionOption(question_id=question.id, option_key=option.id, label=option.label, display_order=index) for index, option in enumerate(data.options)])
-        db.commit()
-        db.refresh(question)
+        db.flush()
+        if commit:
+            db.commit()
         return self.question_response(question, db)
 
     def list_questions(self, db: Session, limit: int = 100) -> list[QuestionResponse]:
         return [self.question_response(item, db) for item in db.scalars(select(Question).order_by(Question.created_at.desc()).limit(limit)).all()]
 
-    def create_quiz(self, db: Session, data: QuizCreate) -> QuizResponse:
+    def create_quiz(self, db: Session, data: QuizCreate, *, commit: bool = True) -> QuizResponse:
         questions = db.scalars(select(Question).where(Question.id.in_(data.question_ids))).all()
         found = {item.id for item in questions}
         if found != set(data.question_ids):
@@ -48,8 +49,9 @@ class QuizService:
         db.add(quiz)
         db.flush()
         db.add_all([QuizQuestion(quiz_id=quiz.id, question_id=question_id, position=index) for index, question_id in enumerate(data.question_ids)])
-        db.commit()
-        db.refresh(quiz)
+        db.flush()
+        if commit:
+            db.commit()
         return self.quiz_response(quiz)
 
     @staticmethod
@@ -57,7 +59,7 @@ class QuizService:
         return QuizResponse(id=quiz.id, title=quiz.title, description=quiz.description, question_count=quiz.question_count, randomize_questions=quiz.randomize_questions, randomize_options=quiz.randomize_options, time_limit_seconds=quiz.time_limit_seconds, feedback_policy=quiz.feedback_policy, scoring_policy=quiz.scoring_policy or {"type": "EXACT"}, created_at=quiz.created_at)
 
     def list_quizzes(self, db: Session) -> list[QuizResponse]:
-        return [self.quiz_response(quiz) for quiz in db.scalars(select(Quiz).order_by(Quiz.created_at.desc())).all()]
+        return [self.quiz_response(quiz) for quiz in db.scalars(select(Quiz).where(Quiz.archived.is_(False)).order_by(Quiz.created_at.desc()).limit(100)).all()]
 
     def seed_synthetic(self, db: Session) -> QuizResponse:
         existing = db.scalar(select(Quiz).where(Quiz.title == "Synthetic Practice Set"))
@@ -81,11 +83,13 @@ class QuizService:
         quiz = db.get(Quiz, quiz_id)
         if not quiz:
             raise QuizServiceError("Quiz not found")
+        if quiz.archived:
+            raise QuizServiceError("Source changed. Generate a new quiz from the collection.")
         links = db.scalars(select(QuizQuestion).where(QuizQuestion.quiz_id == quiz.id).order_by(QuizQuestion.position)).all()
         questions = {item.id: item for item in db.scalars(select(Question).where(Question.id.in_([link.question_id for link in links]))).all()}
         ordered = [questions[link.question_id] for link in links]
         started_at = self._now()
-        session = QuizSession(quiz_id=quiz.id, mode=mode.value, state=SessionState.IN_PROGRESS.value, feedback_policy=FeedbackPolicy.IMMEDIATE.value if mode == QuizMode.PRACTICE else FeedbackPolicy.AFTER_SUBMISSION.value, started_at=started_at, deadline_at=started_at + timedelta(seconds=quiz.time_limit_seconds) if quiz.time_limit_seconds else None)
+        session = QuizSession(quiz_id=quiz.id, mode=mode.value, state=SessionState.IN_PROGRESS.value, feedback_policy=FeedbackPolicy.IMMEDIATE.value if mode == QuizMode.PRACTICE and quiz.feedback_policy == FeedbackPolicy.IMMEDIATE else FeedbackPolicy.AFTER_SUBMISSION.value, started_at=started_at, deadline_at=started_at + timedelta(seconds=quiz.time_limit_seconds) if quiz.time_limit_seconds else None)
         db.add(session)
         db.flush()
         rng = random.Random(session.id)
@@ -96,7 +100,7 @@ class QuizService:
             snapshot_options = [{"id": option.option_key, "label": option.label} for option in options]
             if quiz.randomize_options:
                 rng.shuffle(snapshot_options)
-            snapshot = {"question_type": question.question_type, "prompt": question.prompt, "options": snapshot_options, "answer_spec": question.answer_spec, "explanation": question.explanation, "max_points": question.max_points, "origin": question.origin, "source_reference_id": question.source_reference_id}
+            snapshot = {"learning_context": question.learning_context, "question_type": question.question_type, "prompt": question.prompt, "options": snapshot_options, "answer_spec": question.answer_spec, "explanation": question.explanation, "max_points": question.max_points, "origin": question.origin, "source_reference_id": question.source_reference_id}
             db.add(QuizSessionQuestion(session_id=session.id, question_id=question.id, position=position, snapshot=snapshot, max_points=question.max_points))
         db.commit()
         db.refresh(session)
@@ -146,6 +150,11 @@ class QuizService:
         row = db.get(QuizSessionQuestion, data.session_question_id)
         if not row or row.session_id != session.id:
             raise QuizServiceError("Session question not found")
+        if data.answer is not None:
+            if row.snapshot["question_type"] == "SHORT_ANSWER" and (not isinstance(data.answer, str) or len(data.answer) > 10000):
+                raise QuizServiceError("Expected a short text answer")
+            if row.snapshot["question_type"] == "SINGLE_CHOICE" and data.answer not in [o["id"] for o in row.snapshot["options"]]:
+                raise QuizServiceError("Invalid option")
         current = db.scalar(select(UserAnswer).where(UserAnswer.session_question_id == row.id))
         if current:
             current.answer = data.answer
@@ -187,8 +196,23 @@ class QuizService:
         return self.result_response(db, session, summary)
 
     def result_response(self, db: Session, session: QuizSession, summary: AssessmentResult) -> AssessmentResultResponse:
-        items = db.scalars(select(QuestionAssessmentResult).where(QuestionAssessmentResult.assessment_result_id == summary.id)).all()
-        return AssessmentResultResponse(session_id=session.id, earned_points=summary.earned_points, max_points=summary.max_points, percentage=summary.percentage, correct_count=summary.correct_count, incorrect_count=summary.incorrect_count, unanswered_count=summary.unanswered_count, pending_count=summary.pending_count, is_final=summary.is_final, score_status="FINAL" if summary.is_final else "PENDING_REVIEW", items=[AssessmentItemResponse(session_question_id=item.session_question_id, status=item.status, earned_points=item.earned_points, max_points=item.max_points, answer=item.answer, correct_answer=item.correct_answer, explanation=item.explanation) for item in items])
+        rows = db.execute(
+            select(QuestionAssessmentResult, QuizSessionQuestion.snapshot)
+            .join(QuizSessionQuestion, QuizSessionQuestion.id == QuestionAssessmentResult.session_question_id)
+            .where(QuestionAssessmentResult.assessment_result_id == summary.id)
+            .order_by(QuizSessionQuestion.position)
+        )
+        items = [
+            AssessmentItemResponse(
+                session_question_id=item.session_question_id, status=item.status,
+                earned_points=item.earned_points, max_points=item.max_points,
+                answer=item.answer, correct_answer=item.correct_answer, explanation=item.explanation,
+                source=(snapshot.get("learning_context") or {}).get("source")
+                if isinstance((snapshot.get("learning_context") or {}).get("source"),dict) else None,
+            )
+            for item, snapshot in rows
+        ]
+        return AssessmentResultResponse(session_id=session.id, earned_points=summary.earned_points, max_points=summary.max_points, percentage=summary.percentage, correct_count=summary.correct_count, incorrect_count=summary.incorrect_count, unanswered_count=summary.unanswered_count, pending_count=summary.pending_count, is_final=summary.is_final, score_status="FINAL" if summary.is_final else "PENDING_REVIEW", items=items)
 
     def results(self, db: Session, session_id: str) -> AssessmentResultResponse:
         session = db.get(QuizSession, session_id)

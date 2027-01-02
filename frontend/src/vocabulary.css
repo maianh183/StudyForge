@@ -1,0 +1,163 @@
+.vocabulary {
+  overflow-wrap: anywhere;
+}
+.vocabulary .card {
+  margin-top: 18px;
+  min-width: 0;
+}
+.vocabulary h2 {
+  margin: 14px 0;
+  font-size: 23px;
+}
+.vocabulary small {
+  color: #52625a;
+}
+.vocabulary input:not([type='checkbox']),
+.vocabulary select,
+.vocabulary textarea {
+  background: white;
+  border: 1px solid #cbd9ce;
+  color: #263e30;
+  padding: 10px;
+  min-width: 0;
+  font: inherit;
+  border-radius: 8px;
+  max-width: 100%;
+}
+.vocabulary textarea {
+  width: 100%;
+  min-height: 110px;
+  display: block;
+  margin: 10px 0;
+}
+.vocabulary input[type='checkbox'] {
+  accent-color: #266b48;
+  margin: 0 7px 0 0;
+}
+.vocabulary .primary,
+.v-actions .primary {
+  margin-top: 0;
+}
+.vocabulary details {
+  margin: 12px 0;
+}
+.vocabulary summary {
+  cursor: pointer;
+  color: #266b48;
+  font-weight: 600;
+  font-size: 14px;
+}
+.vocabulary fieldset {
+  margin-top: 16px;
+  border: 1px solid #dce5dd;
+  border-radius: 8px;
+}
+.vocabulary fieldset label {
+  margin: 6px;
+  display: inline-block;
+}
+.vocabulary label,
+.vocabulary legend {
+  color: #365541;
+  font-weight: 600;
+  font-size: 14px;
+}
+.vocabulary button:disabled,
+.quiz-card button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.v-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.v-grid,
+.v-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+.v-grid .card {
+  padding: 16px;
+}
+.v-fields {
+  margin: 18px 0;
+}
+.v-fields label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.v-fields label input,
+.v-fields label select {
+  width: 100%;
+  font-weight: 400 !important;
+}
+.v-row {
+  border-top: 1px solid #dce5dd;
+  margin: 18px 0;
+  padding-top: 18px;
+}
+.v-warning {
+  color: #875616 !important;
+  background: #fff6dd;
+  padding: 10px;
+  margin: 10px 0;
+  border-radius: 8px;
+  font-size: 13px;
+  display: block;
+}
+.v-scroll {
+  overflow-x: auto;
+  margin: 14px 0;
+}
+.v-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+}
+.v-scroll th {
+  color: #365541;
+  background: #edf6ee;
+}
+.v-scroll th,
+.v-scroll td {
+  padding: 12px 8px;
+  min-width: 95px;
+  border-bottom: 1px solid #edf0ed;
+}
+.v-scroll th:first-child {
+  min-width: 65px;
+}
+.v-scroll td .secondary {
+  padding: 6px 8px;
+  margin: 2px;
+}
+.result-items article {
+  border-bottom: 1px solid #dce5dd;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.result-items article p {
+  margin: 5px 0;
+  color: #374b41;
+}
+@media (max-width: 580px) {
+  .vocabulary .card {
+    padding: 14px;
+  }
+  .v-actions > * {
+    max-width: 100%;
+  }
+  .vocabulary .v-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .v-grid h3 {
+    font-size: 15px;
+  }
+}

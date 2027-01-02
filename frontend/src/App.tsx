@@ -1,6 +1,7 @@
+import Vocabulary from './Vocabulary'
 import { useCallback, useEffect, useState } from 'react'
-import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { answerQuiz, createPastedDocument, createSyntheticQuiz, deleteDocument, getDocumentContent, getHealth, getProviderSettings, getQuizSession, listDocuments, listQuizzes, renameDocument, retryDocument, startQuiz, submitQuiz, uploadDocuments, type DocumentContent, type Quiz, type QuizQuestion, type QuizResult, type QuizSession, type StudyDocument } from './api'
+import { Link, useSearchParams, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { answerQuiz, createPastedDocument, createSyntheticQuiz, deleteDocument, getDocumentContent, getHealth, getProviderSettings, getQuizSession, getQuizResults, retakeQuiz, listDocuments, listQuizzes, renameDocument, retryDocument, startQuiz, submitQuiz, uploadDocuments, type DocumentContent, type Quiz, type QuizQuestion, type QuizResult, type QuizSession, type StudyDocument } from './api'
 
 const navigation = [
   ['/', 'Dashboard', '⌂'], ['/documents', 'Documents', '▤'], ['/courses', 'Courses', '◈'], ['/vocabulary', 'Vocabulary', '文'],
@@ -57,7 +58,7 @@ function QuestionInput({ question, onAnswer }: { question: QuizQuestion; onAnswe
     return <div className="quiz-options">{question.options.map((option) => { const active = selected.includes(option.id); return <button key={option.id} className={active ? 'quiz-option selected' : 'quiz-option'} onClick={() => onAnswer(question.question_type === 'MULTIPLE_CHOICE' ? (active ? selected.filter((id) => id !== option.id) : [...selected, option.id]) : option.id)}>{option.label}</button> })}</div>
   }
   const value = Array.isArray(current) ? current.join(', ') : current ?? ''
-  return <input className="quiz-input" value={String(value)} onChange={(event) => onAnswer(question.question_type === 'FILL_IN_THE_BLANK' ? event.target.value.split(',').map((item) => item.trim()) : question.question_type === 'NUMERICAL' ? Number(event.target.value) : event.target.value)} placeholder={question.question_type === 'FILL_IN_THE_BLANK' ? 'Enter answers separated by commas' : 'Your answer'} />
+  return <input aria-label="Your answer" className="quiz-input" value={String(value)} onChange={(event) => onAnswer(question.question_type === 'FILL_IN_THE_BLANK' ? event.target.value.split(',').map((item) => item.trim()) : question.question_type === 'NUMERICAL' ? Number(event.target.value) : event.target.value)} placeholder={question.question_type === 'FILL_IN_THE_BLANK' ? 'Enter answers separated by commas' : 'Your answer'} />
 }
 
 function SafeQuestionPrompt({ value }: { value: string }) {
@@ -72,7 +73,18 @@ function SafeQuestionPrompt({ value }: { value: string }) {
   })}</div>
 }
 
+function answerLabel(question: QuizQuestion | undefined, value: unknown): string {
+  if(value == null || value === '') return '—'
+  if(Array.isArray(value)) return value.map(v=>answerLabel(question,v)).join(' / ')
+  return question?.options.find(o=>o.id===value)?.label ?? (typeof value==='object'?JSON.stringify(value):String(value))
+}
+
 function PracticePage() {
+  const [params,setParams]=useSearchParams()
+  const collection=params.get('collection')
+  const sid=params.get('session')
+  const [draft,setDraft]=useState<unknown>(undefined)
+  const [confirming,setConfirming]=useState(false)
   const [quizzes, setQuizzes] = useState<Quiz[]>([])
   const [session, setSession] = useState<QuizSession | null>(null)
   const [result, setResult] = useState<QuizResult | null>(null)
@@ -82,7 +94,16 @@ function PracticePage() {
   const [busy, setBusy] = useState(false)
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null)
   const load = useCallback(async () => { try { setQuizzes(await listQuizzes()) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Quiz library is unavailable') } }, [])
-  useEffect(() => { void load() }, [load])
+  useEffect(()=>{
+    let active=true
+    setError('');setIndex(0);setDraft(undefined);setConfirming(false);setSession(null);setResult(null)
+    if(!sid){void load();return}
+    getQuizSession(encodeURIComponent(sid)).then(async current=>{
+      const outcome=current.state==='IN_PROGRESS'?null:await getQuizResults(current.id)
+      if(active){setSession(current);setResult(outcome)}
+    }).catch(e=>{if(active)setError(e.message)})
+    return ()=>{active=false}
+  },[sid,load])
   useEffect(() => {
     if (!session?.deadline_at || session.state !== 'IN_PROGRESS') { setRemainingSeconds(session?.remaining_seconds ?? null); return }
     setRemainingSeconds(session.remaining_seconds ?? null)
@@ -96,15 +117,68 @@ function PracticePage() {
     return () => window.clearInterval(interval)
   }, [session?.id, session?.deadline_at, session?.state, session?.remaining_seconds])
   const ensureSynthetic = async () => { setBusy(true); setError(''); try { await createSyntheticQuiz(); await load() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Synthetic quiz creation failed') } finally { setBusy(false) } }
-  const begin = async (quiz: Quiz) => { setBusy(true); setError(''); try { setSession(await startQuiz(quiz.id, mode)); setResult(null); setIndex(0) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Quiz could not be started') } finally { setBusy(false) } }
-  const save = async (answer: unknown) => { if (!session) return; try { setSession(await answerQuiz(session.id, session.questions[index].id, answer)) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Answer could not be saved') } }
-  const finish = async () => { if (!session) return; setBusy(true); try { setResult(await submitQuiz(session.id)); setSession(null) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Quiz submission failed') } finally { setBusy(false) } }
-  if (result) return <Page title="Practice result" eyebrow="Deterministic assessment"><div className="card result-card"><div className="result-score">{result.is_final ? `${result.percentage?.toFixed(0) ?? '0'}%` : 'Pending review'}</div><p>{result.score_status === 'PENDING_REVIEW' ? 'Provisional score' : `${result.earned_points} / ${result.max_points} points`}</p><div className="result-stats"><span>Correct <strong>{result.correct_count}</strong></span><span>Incorrect <strong>{result.incorrect_count}</strong></span><span>Unanswered <strong>{result.unanswered_count}</strong></span><span>Pending <strong>{result.pending_count}</strong></span></div><div className="result-items">{result.items.map((item, itemIndex) => <div key={item.session_question_id}><span>Question {itemIndex + 1}</span><strong>{item.status}</strong>{item.explanation && <small>{item.explanation}</small>}</div>)}</div><button className="primary" onClick={() => { setResult(null); void load() }}>Back to quiz library</button></div></Page>
-  if (session) { const question = session.questions[index]; return <Page title="Quiz player" eyebrow={`${session.mode === 'PRACTICE' ? 'Practice' : 'Assessment'} · ${index + 1} of ${session.questions.length}`}><div className="quiz-progress"><span style={{ width: `${((index + 1) / session.questions.length) * 100}%` }} /></div>{remainingSeconds !== null && <div className="quiz-timer" aria-live="polite">Time remaining {Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, '0')}</div>}{session.state === 'EXPIRED' && <div className="error-banner">This quiz has expired. Your saved answers were preserved.</div>}<div className="card quiz-card"><div className="quiz-type">{question.question_type.replace(/_/g, ' ')}</div><SafeQuestionPrompt value={question.prompt} /><QuestionInput question={question} onAnswer={(answer) => { void save(answer) }} />{question.feedback_status && <div className="quiz-feedback"><strong>{question.feedback_status}</strong>{question.feedback_explanation && <span>{question.feedback_explanation}</span>}</div>}<div className="quiz-navigation"><button className="secondary" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>Previous</button>{index < session.questions.length - 1 ? <button className="primary" onClick={() => setIndex((value) => value + 1)}>Next</button> : <button className="primary" disabled={busy || session.state === 'EXPIRED'} onClick={() => void finish()}>Submit quiz</button>}</div></div><div className="quiz-dots">{session.questions.map((item, itemIndex) => <button key={item.id} className={item.answer !== undefined && item.answer !== null ? 'answered' : ''} onClick={() => setIndex(itemIndex)}>{itemIndex + 1}</button>)}</div></Page> }
-  return <Page title="Practice" eyebrow="Shared quiz engine"><div className="document-toolbar"><div><p>Practice with persistent quizzes built from validated question banks.</p></div><button className="primary" disabled={busy} onClick={() => void ensureSynthetic()}>Load synthetic practice set</button></div>{error && <div className="error-banner">{error}</div>}{!quizzes.length ? <div className="card empty"><div className="empty-icon">✦</div><h3>No quizzes yet</h3><p>Load the clearly labeled synthetic set to verify the quiz engine.</p></div> : <div className="quiz-library">{quizzes.map((quiz) => <article className="card quiz-library-row" key={quiz.id}><div><span className="eyebrow">{quiz.feedback_policy === 'IMMEDIATE' ? 'Practice' : 'Assessment'}</span><h3>{quiz.title}</h3><p>{quiz.description}</p><small>{quiz.question_count} questions</small></div><div className="quiz-start"><select aria-label="Quiz mode" value={mode} onChange={(event) => setMode(event.target.value as 'PRACTICE' | 'ASSESSMENT')}><option value="PRACTICE">Practice mode</option><option value="ASSESSMENT">Assessment mode</option></select><button className="primary" onClick={() => void begin(quiz)}>Start quiz</button></div></article>)}</div>}</Page>
+  function show(id:string){setParams(collection?{session:id,collection}:{session:id})}
+  async function action(fn:()=>Promise<void>){
+    setBusy(true);setError('')
+    try{await fn()}catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}
+  }
+  const begin=(quiz:Quiz)=>action(async()=>show((await startQuiz(quiz.id,quiz.feedback_policy==='IMMEDIATE'?mode:'ASSESSMENT')).id))
+  const back=collection?<Link to={'/vocabulary?collection='+encodeURIComponent(collection)}>Back to vocabulary</Link>:<button className="secondary" onClick={()=>setParams({})}>Back to quiz library</button>
+  const problem=error&&<div role="alert" className="error-banner">{error}</div>
+  if(result && session)return <Page title="Practice result" eyebrow="Deterministic assessment">
+    {problem}<div className="card result-card">
+    <div className="result-score">{!result.is_final?'Pending review':result.percentage==null?'Unscored':result.percentage.toFixed(0)+'%'}</div>
+    <p>{!result.is_final?'Provisional · ':''}{result.earned_points} / {result.max_points} points</p>
+    <div className="result-stats"><span>Correct <strong>{result.correct_count}</strong></span><span>Incorrect <strong>{result.incorrect_count}</strong></span><span>Unanswered <strong>{result.unanswered_count}</strong></span><span>Pending <strong>{result.pending_count}</strong></span></div>
+    <div className="v-actions">{back}<button className="secondary" disabled={busy} onClick={()=>void action(async()=>show((await retakeQuiz(session.id)).id))}>Retake</button></div>
+    <div className="result-items">{result.items.map(item=>{
+      const q=session.questions.find(row=>row.id===item.session_question_id)
+      return <article key={item.session_question_id}><strong>{item.status}</strong><h3>{q?.prompt}</h3>
+        <p>Your answer · {answerLabel(q,item.answer)}</p>
+        {item.correct_answer!=null&&<p>Accepted · {answerLabel(q,item.correct_answer)}</p>}
+        {item.source&&<details><summary>Source reference</summary>{JSON.stringify(item.source)}</details>}{item.explanation&&<small>{item.explanation}</small>}</article>
+    })}</div></div></Page>
+  if(session){
+    const question=session.questions[index]
+    const expired=session.state==='EXPIRED'
+    const save=async(answer:unknown)=>{
+      const updated=await answerQuiz(session.id,question.id,answer)
+      setSession(updated);setDraft(undefined)
+    }
+    const move=(to:number)=>action(async()=>{if(draft!==undefined)await save(draft);setIndex(to);setConfirming(false)})
+    const answered=session.questions.filter(q=>q.answer!=null&&q.answer!=='').length
+    return <Page title="Quiz player" eyebrow={session.mode+' · '+(index+1)+' of '+session.questions.length}>
+      <div className="quiz-progress"><span style={{width:100*answered/session.questions.length+'%'}}/></div>
+      <p role="status">{answered} of {session.questions.length} saved</p>
+      {remainingSeconds!==null&&<div className="quiz-timer">Time remaining {Math.floor(remainingSeconds/60)}:{String(remainingSeconds%60).padStart(2,'0')}</div>}
+      {problem}
+      {expired?<><p>This quiz expired. Saved answers were preserved.</p><button className="primary" onClick={()=>void action(async()=>setResult(await getQuizResults(session.id)))}>View results</button></>:
+      <div className="card quiz-card"><div className="quiz-type">{question.question_type.replace(/_/g,' ')}</div>
+      <SafeQuestionPrompt value={question.prompt}/>
+      <fieldset style={{border:0,padding:0,minWidth:0}} disabled={busy||confirming}>
+      <QuestionInput question={draft===undefined?question:{...question,answer:draft}} onAnswer={value=>{
+        if(['TRUE_FALSE','SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(question.question_type))void action(()=>save(value))
+        else setDraft(value)
+      }}/>
+      {draft!==undefined&&<button className="primary" onClick={()=>void action(()=>save(draft))}>Save answer</button>}
+      </fieldset>
+      {draft===undefined&&question.feedback_status&&<div role="status" className="quiz-feedback"><strong>{question.feedback_status}</strong>
+      {question.feedback_correct_answer!=null&&<span>Accepted · {answerLabel(question,question.feedback_correct_answer)}</span>}
+      {question.feedback_explanation}</div>}
+      <div className="quiz-navigation"><button className="secondary" disabled={busy||!index} onClick={()=>void move(index-1)}>Previous</button>
+      {index<session.questions.length-1?<button className="primary" disabled={busy} onClick={()=>void move(index+1)}>Next</button>:
+      <button className="primary" disabled={busy||confirming} onClick={()=>void action(async()=>{if(draft!==undefined)await save(draft);setConfirming(true)})}>Submit quiz</button>}</div>
+      {confirming&&<div className="v-actions"><span>{session.questions.length-answered} unanswered. Submit now?</span><button className="primary" disabled={busy} onClick={()=>void action(async()=>setResult(await submitQuiz(session.id)))}>Confirm submission</button><button className="secondary" onClick={()=>setConfirming(false)}>Cancel</button></div>}
+      </div>}
+      <div className="quiz-dots">{session.questions.map((q,i)=><button key={q.id} disabled={busy} aria-current={i===index?'step':undefined} className={q.answer!=null&&q.answer!==''?'answered':''} onClick={()=>void move(i)}>{i+1}</button>)}</div>
+      <p>Keep this page link to resume saved answers.</p>{back}
+    </Page>
+  }
+  if(sid)return <Page title="Quiz player" eyebrow="Practice">{problem||<p>Restoring saved answers…</p>}{back}</Page>
+  return <Page title="Practice" eyebrow="Shared quiz engine"><div className="document-toolbar"><div><p>Practice with persistent quizzes built from validated question banks.</p></div><button className="primary" disabled={busy} onClick={() => void ensureSynthetic()}>Load synthetic practice set</button></div>{error && <div className="error-banner">{error}</div>}{!quizzes.length ? <div className="card empty"><div className="empty-icon">✦</div><h3>No quizzes yet</h3><p>Load the clearly labeled synthetic set to verify the quiz engine.</p></div> : <div className="quiz-library">{quizzes.map((quiz) => <article className="card quiz-library-row" key={quiz.id}><div><span className="eyebrow">{quiz.feedback_policy === 'IMMEDIATE' ? 'Practice' : 'Assessment'}</span><h3>{quiz.title}</h3><p>{quiz.description}</p><small>{quiz.question_count} questions</small></div><div className="quiz-start"><select aria-label="Quiz mode" disabled={quiz.feedback_policy==="AFTER_SUBMISSION"} value={quiz.feedback_policy==="AFTER_SUBMISSION"?"ASSESSMENT":mode} onChange={(event) => setMode(event.target.value as 'PRACTICE' | 'ASSESSMENT')}><option value="PRACTICE">Practice mode</option><option value="ASSESSMENT">Assessment mode</option></select><button className="primary" onClick={() => void begin(quiz)}>Start quiz</button></div></article>)}</div>}</Page>
 }
 
 export default function App() {
   const location = useLocation()
-  return <div className="app"><aside className="sidebar"><div className="brand"><div className="logo">S</div><div><strong>StudyForge</strong><small>Learn from your material</small></div></div><nav>{navigation.map(([path, label, icon]) => <NavLink key={path} to={path} className={({ isActive }) => isActive ? 'active' : ''}><span>{icon}</span>{label}</NavLink>)}</nav><div className="sidebar-foot"><span className="status-dot" />Local workspace<div className="version">Foundation · v0.1</div></div></aside><div className="content"><header><span className="mobile-title">{navigation.find(([path]) => path === location.pathname)?.[1] ?? 'StudyForge'}</span><span className="header-note">Document-first learning</span><button className="avatar" aria-label="Profile">L</button></header><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<Settings />} /><Route path="/documents" element={<DocumentsPage />} /><Route path="/courses" element={<Placeholder title="Courses" eyebrow="Structured learning" text="Generated courses will appear here." action="Create a course" />} /><Route path="/vocabulary" element={<Placeholder title="Vocabulary" eyebrow="Active recall" text="Create a vocabulary collection from a table or pasted text." action="New collection" />} /><Route path="/practice" element={<PracticePage />} /><Route path="/review" element={<Placeholder title="Review" eyebrow="Targeted learning" text="Incorrect answers and weak areas will be collected here." action="View review queue" />} /><Route path="/statistics" element={<Placeholder title="Statistics" eyebrow="Learning progress" text="Your meaningful progress will appear after your first session." action="Start learning" />} /></Routes></div></div>
+  return <div className="app"><aside className="sidebar"><div className="brand"><div className="logo">S</div><div><strong>StudyForge</strong><small>Learn from your material</small></div></div><nav>{navigation.map(([path, label, icon]) => <NavLink key={path} to={path} className={({ isActive }) => isActive ? 'active' : ''}><span>{icon}</span>{label}</NavLink>)}</nav><div className="sidebar-foot"><span className="status-dot" />Local workspace<div className="version">Foundation · v0.1</div></div></aside><div className="content"><header><span className="mobile-title">{navigation.find(([path]) => path === location.pathname)?.[1] ?? 'StudyForge'}</span><span className="header-note">Document-first learning</span><button className="avatar" aria-label="Profile">L</button></header><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<Settings />} /><Route path="/documents" element={<DocumentsPage />} /><Route path="/courses" element={<Placeholder title="Courses" eyebrow="Structured learning" text="Generated courses will appear here." action="Create a course" />} /><Route path="/vocabulary" element={<Vocabulary />} /><Route path="/practice" element={<PracticePage />} /><Route path="/review" element={<Placeholder title="Review" eyebrow="Targeted learning" text="Incorrect answers and weak areas will be collected here." action="View review queue" />} /><Route path="/statistics" element={<Placeholder title="Statistics" eyebrow="Learning progress" text="Your meaningful progress will appear after your first session." action="Start learning" />} /></Routes></div></div>
 }

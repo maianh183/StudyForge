@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from app.documents.parsers.base import DocumentParser
 from app.documents.schemas import BlockType, ParsedBlock, ParsedDocument, SourceReference
@@ -31,7 +32,7 @@ class XlsxParser(DocumentParser):
                 continue
             rows = [row + [""] * (max_columns - len(row)) for row in rows]
             headers, data = rows[0], rows[1:]
-            blocks.append(ParsedBlock(block_type=BlockType.TABLE, payload={"sheet_name": sheet.title, "headers": headers, "rows": data, "row_count": len(data), "column_count": max_columns, "coordinates": {"start": "A1", "end_row": len(rows), "end_column": max_columns}}, source_reference=SourceReference(reference_type="xlsx", reference_data={"sheet_name": sheet.title, "cell_range": f"A1:{sheet.cell(row=len(rows), column=max_columns).coordinate}"})))
+            blocks.append(ParsedBlock(block_type=BlockType.TABLE, payload={"sheet_name": sheet.title, "headers": headers, "rows": data, "row_count": len(data), "column_count": max_columns, "coordinates": {"start": "A1", "end_row": len(rows), "end_column": max_columns}}, source_reference=SourceReference(reference_type="xlsx", reference_data={"sheet_name": sheet.title, "cell_range": f"A1:{get_column_letter(max_columns)}{len(rows)}"})))
         workbook.close()
         if not blocks:
             warnings.append("Workbook contains no non-empty worksheets")

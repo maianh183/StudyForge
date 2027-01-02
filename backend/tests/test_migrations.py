@@ -50,3 +50,25 @@ def test_quiz_upgrade_preserves_document_and_generation_records(tmp_path):
     with engine.connect() as connection:
         assert connection.execute(text("SELECT id FROM generation_jobs WHERE id='job-1'")).scalar_one() == 'job-1'
         assert connection.execute(text("SELECT id FROM documents WHERE id='doc-1'")).scalar_one() == 'doc-1'
+
+
+def test_vocabulary_upgrade_keeps_populated_quiz_history(tmp_path):
+    url = f"sqlite:///{tmp_path/'phase3.db'}"
+    assert run_migration(url, "0004_quiz_acceptance").returncode == 0
+    engine = create_engine(url)
+    with engine.begin() as db:
+        db.execute(text("""INSERT INTO quizzes (id,title,question_count,randomize_questions,randomize_options,
+            feedback_policy,scoring_policy,created_at) VALUES ('q','Old',1,0,0,'AFTER_SUBMISSION','{}',CURRENT_TIMESTAMP)"""))
+        db.execute(text("""INSERT INTO quiz_sessions (id,quiz_id,mode,state,feedback_policy,started_at)
+            VALUES ('s','q','ASSESSMENT','COMPLETED','AFTER_SUBMISSION',CURRENT_TIMESTAMP)"""))
+        db.execute(text("""INSERT INTO assessment_results (id,session_id,earned_points,max_points,percentage,
+            correct_count,incorrect_count,unanswered_count,pending_count,is_final,created_at)
+            VALUES ('r','s',1,1,100,1,0,0,0,1,CURRENT_TIMESTAMP)"""))
+    result = run_migration(url)
+    assert result.returncode == 0, result.stderr
+    assert {"vocabulary_collections","vocabulary_entries","vocabulary_questions","vocabulary_quizzes"} <= set(inspect(engine).get_table_names())
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0005_vocabulary"
+        assert db.execute(text("""SELECT q.archived,r.percentage FROM quizzes q JOIN quiz_sessions s
+            ON s.quiz_id=q.id JOIN assessment_results r ON r.session_id=s.id""")).one() == (0,100)
+        assert not db.execute(text("PRAGMA foreign_key_check")).all()
