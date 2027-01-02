@@ -233,3 +233,20 @@ class Usage(Base):
     reserved:Mapped[float]=mapped_column(Float)
     external:Mapped[bool]
     created_at:Mapped[datetime]=mapped_column(default=lambda:datetime.now(timezone.utc))
+
+class Course(Base):
+    """Chapters and lessons are ordered, identified members of this aggregate."""
+    __tablename__="courses"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=lambda:str(uuid4()))
+    title:Mapped[str]=mapped_column(String(200))
+    data:Mapped[dict]=mapped_column(JSON)
+    version:Mapped[int]=mapped_column(Integer,nullable=False)
+    __mapper_args__={"version_id_col":version}
+    created_at:Mapped[datetime]=mapped_column(default=lambda:datetime.now(timezone.utc))
+    updated_at:Mapped[datetime]=mapped_column(default=lambda:datetime.now(timezone.utc),onupdate=lambda:datetime.now(timezone.utc))
+
+
+class CourseSource(Base):
+    __tablename__="course_sources"
+    course_id:Mapped[str]=mapped_column(ForeignKey("courses.id"),primary_key=True)
+    document_id:Mapped[str]=mapped_column(ForeignKey("documents.id"),primary_key=True)

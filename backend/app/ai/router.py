@@ -79,6 +79,8 @@ class AIProviderRouter:
                     if attempt < min(3, self.max_retries) and delay <= 4:
                         time.sleep(delay)
                         continue
+                    if error.category == ProviderErrorCategory.INVALID_OUTPUT:
+                        break
                     self.cooldowns[name] = time.monotonic() + max(delay, self.cooldown_seconds)
                     break
         if last_error:

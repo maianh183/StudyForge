@@ -1,3 +1,6 @@
+from app.courses.api import router as courses_router
+from sqlalchemy.orm.exc import StaleDataError
+from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -24,3 +27,9 @@ app.include_router(router)
 app.include_router(vocabulary_router)
 
 app.include_router(ai_router)
+
+app.include_router(courses_router)
+
+@app.exception_handler(StaleDataError)
+async def stale_data(request,exc):
+    return JSONResponse({"detail":"Data changed. Reload and retry."},status_code=409)

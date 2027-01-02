@@ -6,7 +6,7 @@ from app.core.config import Settings, get_settings
 from app.db import get_db
 from app.documents.schemas import DocumentContentResponse, DocumentResponse, DocumentUploadResponse, PasteTextRequest, RenameDocumentRequest
 from app.documents.service import DocumentService, DocumentValidationError
-from app.models import Document
+from app.models import Document, CourseSource
 from app.quiz.schemas import AnswerRequest, AssessmentResultResponse, QuestionCreate, QuestionResponse, QuizCreate, QuizResponse, QuizSessionResponse, StartSessionRequest
 from app.quiz.service import QuizService, QuizServiceError
 
@@ -84,6 +84,8 @@ def rename_document(document_id: str, request: RenameDocumentRequest, db: Sessio
 
 @router.post("/documents/{document_id}/retry", response_model=DocumentResponse)
 def retry_document(document_id: str, db: Session = Depends(get_db), service: DocumentService = Depends(document_service)) -> DocumentResponse:
+    if db.scalar(select(CourseSource).where(CourseSource.document_id==document_id)):
+        raise HTTPException(409,"This document is linked to a course. Remove the course first.")
     document = get_document(document_id, db)
     try:
         return service._response(service.retry(db, document))
@@ -93,6 +95,8 @@ def retry_document(document_id: str, db: Session = Depends(get_db), service: Doc
 
 @router.delete("/documents/{document_id}", status_code=204)
 def delete_document(document_id: str, db: Session = Depends(get_db), service: DocumentService = Depends(document_service)) -> None:
+    if db.scalar(select(CourseSource).where(CourseSource.document_id==document_id)):
+        raise HTTPException(409,"This document is linked to a course. Remove the course first.")
     document = get_document(document_id, db)
     service.delete(db, document)
 
