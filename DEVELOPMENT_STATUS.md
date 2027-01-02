@@ -10,3 +10,6 @@ The repository root is `D:\Code\StudyForge`. The official [repository](https://g
 - Schedule full mathematical rendering before Phase 5 Course Learning. Manual assessment and AI-assisted assessment remain deferred to Phase 5.
 - Phase 6 covers broader tracking and review. Synchronous extraction, limited PPTX support, no OCR, basic pagination and local single-user operation remain limitations.
 - No active Phase 3 blocker. Future phase merges and Phase 5 implementation require separate owner approval.
+
+## Phase 4 progress
+The branch starts at `35709f7`. The existing PyMuPDF parser now preserves ruled tables and page positions. All 12 document and PDF fixture tests passed before vocabulary extraction began. Borderless and ambiguous pages require manual review.
