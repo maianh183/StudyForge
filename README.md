@@ -82,6 +82,8 @@ The player supports single choice, exact-set multiple choice, true/false, short 
 
 ## Vocabulary Learning
 
+Phase 4 is approved and merged through [PR #2](https://github.com/maianh183/StudyForge/pull/2).
+
 Upgrade the local database from `backend/` with `python -m alembic upgrade head` (revision `0005_vocabulary`). Restart the API and frontend. No AI keys are needed.
 
 1. In **Vocabulary**, choose **New collection** to enter words manually or **Import vocabulary** to select a processed document, upload XLSX, CSV, DOCX, text PDF or TXT, or paste delimited rows. For example, paste the following CSV.

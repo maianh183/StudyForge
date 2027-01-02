@@ -877,3 +877,9 @@ Branch `feat/phase-4-vocabulary-learning` starts at `35709f7`. PDF work is `dbc1
 One Phase 4 PR creation request returned HTTP 403, `Resource not accessible by integration`. No retry was made. [Create the manual PR](https://github.com/maianh183/StudyForge/compare/main...feat/phase-4-vocabulary-learning?expand=1). The owner should review the documented import bounds, grading policy and retention behavior, then decide whether to approve the feature and authorize its merge. Phase 5 requires separate authorization.
 
 **Owner decision pending.** The recommendation is GO for review. No merge is implied.
+
+## Amendment — Phase 4 Owner Approval and Manual Merge — 2027-01-02
+
+**APPROVED and CLOSED.** The owner merged [PR #2](https://github.com/maianh183/StudyForge/pull/2) at `f776334570081ea284a6c582b42629dd89c20be0`, parents `35709f7` and `c2ffe33`. The tree matches the feature tip exactly. Local main fast-forwarded to origin/main from a clean working tree. The historical PR permission error is resolved for this milestone.
+
+All post-merge gates exited 0 on that tree. From root, `python -m pytest -q` passed 46 tests with one Starlette multipart warning. `python -m ruff check backend/app backend/tests backend/alembic/versions` and `python -m compileall -q backend/app` passed. From backend, `python -m alembic upgrade head` and `python -m alembic current` reached `0005_vocabulary` on temporary SQLite. FastAPI TestClient returned 200 for health, ai/providers, documents, quiz/definitions and vocabulary/collections under /api. From frontend, `npm run typecheck`, `npm run lint`, `npm test` (15 tests) and `npm run build` passed. The owner authorized Phase 5 on a separate branch.
