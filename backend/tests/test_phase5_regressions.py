@@ -1,6 +1,7 @@
+from test_vocabulary import client as client
 import pytest
 from app.quiz.assessment import assess_question
-from test_vocabulary import client, C, Q, answer, manual, post, start  # noqa: F401
+from test_vocabulary import Q, answer, manual, post, start
 
 
 def test_effective_languages(client):

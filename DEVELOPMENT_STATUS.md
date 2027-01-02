@@ -20,3 +20,5 @@ Course Learning and Real AI Integration is authorized on `feat/phase-5-course-le
 - **5A** 12 failures reproduced before fixes. All 36 focused regression, vocabulary and quiz tests now pass. Reverse prompts, Vocabulary component size, borderless and merged PDFs, OCR, synchronous document processing and spaced repetition remain deferred.
 
 - **5B** Shared Markdown/GFM, highlight.js and KaTeX renderer. TypeScript, ESLint and 4 focused rendering and practice tests passed.
+
+- **5C** Fixed-host HTTP adapters, task routing, consent, attempt reservations, source preparation, Settings and startup recovery. 19 backend checks and 3 app tests passed plus TypeScript and ESLint. Live OpenAI and Gemini NOT VERIFIED.

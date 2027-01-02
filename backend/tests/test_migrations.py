@@ -68,7 +68,7 @@ def test_vocabulary_upgrade_keeps_populated_quiz_history(tmp_path):
     assert result.returncode == 0, result.stderr
     assert {"vocabulary_collections","vocabulary_entries","vocabulary_questions","vocabulary_quizzes"} <= set(inspect(engine).get_table_names())
     with engine.connect() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0005_vocabulary"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0006_generation"
         assert db.execute(text("""SELECT q.archived,r.percentage FROM quizzes q JOIN quiz_sessions s
             ON s.quiz_id=q.id JOIN assessment_results r ON r.session_id=s.id""")).one() == (0,100)
         assert not db.execute(text("PRAGMA foreign_key_check")).all()

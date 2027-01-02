@@ -1,8 +1,9 @@
+import AISettings from './AISettings'
 import RichContent from './RichContent'
 import Vocabulary from './Vocabulary'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { answerQuiz, createPastedDocument, createSyntheticQuiz, deleteDocument, getDocumentContent, getHealth, getProviderSettings, getQuizSession, getQuizResults, retakeQuiz, listDocuments, listQuizzes, renameDocument, retryDocument, startQuiz, submitQuiz, uploadDocuments, type DocumentContent, type Quiz, type QuizQuestion, type QuizResult, type QuizSession, type StudyDocument } from './api'
+import { answerQuiz, createPastedDocument, createSyntheticQuiz, deleteDocument, getDocumentContent, getHealth, getQuizSession, getQuizResults, retakeQuiz, listDocuments, listQuizzes, renameDocument, retryDocument, startQuiz, submitQuiz, uploadDocuments, type DocumentContent, type Quiz, type QuizQuestion, type QuizResult, type QuizSession, type StudyDocument } from './api'
 
 const navigation = [
   ['/', 'Dashboard', '⌂'], ['/documents', 'Documents', '▤'], ['/courses', 'Courses', '◈'], ['/vocabulary', 'Vocabulary', '文'],
@@ -46,9 +47,7 @@ function DocumentsPage() {
 }
 
 function Settings() {
-  const [settings, setSettings] = useState<{ primary_provider: string; fallback_providers: string[]; allow_paid_fallback: boolean } | null>(null)
-  useEffect(() => { getProviderSettings().then(setSettings).catch(() => setSettings(null)) }, [])
-  return <Page title="Settings" eyebrow="Workspace configuration"><div className="card settings"><div><span className="label">AI provider</span><h3>{settings?.primary_provider ?? 'Loading'}</h3><p>Credentials stay on the backend. The local mock provider works without an API key.</p></div><div className="setting-row"><span>Automatic fallback</span><span className={settings?.allow_paid_fallback ? 'pill warning' : 'pill'}>{settings?.allow_paid_fallback ? 'Paid fallback enabled' : 'Paid fallback off'}</span></div><div className="setting-row"><span>Fallback order</span><span>{settings?.fallback_providers.join(', ') || 'None configured'}</span></div></div></Page>
+  return <Page title="Settings" eyebrow="Workspace configuration"><AISettings /></Page>
 }
 
 function QuestionInput({ question, onAnswer }: { question: QuizQuestion; onAnswer: (answer: unknown) => void }) {

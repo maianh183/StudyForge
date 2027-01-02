@@ -6,9 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import router
 from app.vocabulary.api import router as vocabulary_router
 from app.core.config import get_settings
+from app.ai.jobs import recover, router as ai_router
+from app.db import get_db
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Schema changes are managed by Alembic. Startup does not mutate the database.
+    for db in app.dependency_overrides.get(get_db, get_db)():
+        recover(db)
     yield
 
 
@@ -17,3 +22,5 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http
 app.include_router(router)
 
 app.include_router(vocabulary_router)
+
+app.include_router(ai_router)

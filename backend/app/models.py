@@ -15,6 +15,12 @@ class GenerationJob(Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="PENDING")
     provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_category: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    fingerprint:Mapped[str|None]=mapped_column(String(64))
+    model:Mapped[str|None]=mapped_column(String(128))
+    stage:Mapped[str|None]=mapped_column(String(64))
+    related:Mapped[dict|None]=mapped_column(JSON)
+    output:Mapped[dict|None]=mapped_column(JSON)
+    completed_at:Mapped[datetime|None]
     input_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
@@ -212,3 +218,18 @@ class VocabularyQuiz(Base):
     quiz_id: Mapped[str] = mapped_column(ForeignKey("quizzes.id"), primary_key=True)
     collection_id: Mapped[str] = mapped_column(String(36), index=True)
     fingerprint: Mapped[str] = mapped_column(String(64), unique=True)
+
+class AIPolicy(Base):
+    __tablename__="ai_policy"
+    id:Mapped[int]=mapped_column(primary_key=True)
+    data:Mapped[dict]=mapped_column(JSON)
+
+
+class Usage(Base):
+    __tablename__="generation_usage"
+    id:Mapped[int]=mapped_column(primary_key=True)
+    job_id:Mapped[str]=mapped_column(ForeignKey("generation_jobs.id"))
+    data:Mapped[dict]=mapped_column(JSON)
+    reserved:Mapped[float]=mapped_column(Float)
+    external:Mapped[bool]
+    created_at:Mapped[datetime]=mapped_column(default=lambda:datetime.now(timezone.utc))

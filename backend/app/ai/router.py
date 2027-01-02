@@ -16,7 +16,16 @@ class ProviderRoute:
 
 
 class AIProviderRouter:
-    def __init__(self, providers: dict[str, AIProvider], *, primary: str, fallbacks: list[str] | None = None, allow_paid_fallback: bool = False, max_retries: int = 2, cooldown_seconds: int = 30):
+    def __init__(
+        self,
+        providers: dict[str, AIProvider],
+        *,
+        primary: str,
+        fallbacks: list[str] | None = None,
+        allow_paid_fallback: bool = False,
+        max_retries: int = 2,
+        cooldown_seconds: int = 30,
+    ):
         self.providers = {key.lower(): value for key, value in providers.items()}
         self.primary = primary.lower()
         self.fallbacks = [item.lower() for item in (fallbacks or [])]
@@ -31,7 +40,7 @@ class AIProviderRouter:
 
     def _eligible(self, name: str, *, allow_paid: bool) -> AIProvider | None:
         provider = self.providers.get(name)
-        if provider is None or not provider.is_operational():
+        if provider is None or not provider.is_available():
             return None
         if provider.paid and not allow_paid:
             return None
@@ -48,7 +57,7 @@ class AIProviderRouter:
         names.extend([self.primary, *self.fallbacks])
         return list(dict.fromkeys(names))
 
-    def _run(self, operation: Callable[[AIProvider], GenerationResult], *, task: TaskCategory, manual_provider: str | None = None) -> GenerationResult:
+    def run(self, operation: Callable[[AIProvider], GenerationResult], *, task: TaskCategory, manual_provider: str | None = None) -> GenerationResult:
         names = self._provider_names(task, manual_provider)
         last_error: ProviderError | None = None
         for index, name in enumerate(names):
@@ -62,18 +71,22 @@ class AIProviderRouter:
                     return result
                 except ProviderError as error:
                     last_error = error
+                    if error.category in {ProviderErrorCategory.SAFETY_POLICY, ProviderErrorCategory.INVALID_REQUEST}:
+                        raise
+                    delay = max(0.25 * 2**attempt, getattr(error, "retry_after", 0))
                     if not error.retryable:
                         break
-                    if attempt < self.max_retries:
+                    if attempt < min(3, self.max_retries) and delay <= 4:
+                        time.sleep(delay)
                         continue
-                    self.cooldowns[name] = time.monotonic() + self.cooldown_seconds
+                    self.cooldowns[name] = time.monotonic() + max(delay, self.cooldown_seconds)
                     break
         if last_error:
             raise last_error
         raise ProviderError("No eligible AI provider is available", ProviderErrorCategory.TEMPORARY_UNAVAILABLE, retryable=True)
 
     def generate_text(self, prompt: str, *, task: TaskCategory, provider: str | None = None) -> GenerationResult[str]:
-        return self._run(lambda selected: selected.generate_text(prompt, task=task), task=task, manual_provider=provider)
+        return self.run(lambda selected: selected.generate_text(prompt, task=task), task=task, manual_provider=provider)
 
     def generate_structured(self, prompt: str, response_model: type[BaseModel], *, task: TaskCategory, provider: str | None = None) -> GenerationResult[BaseModel]:
-        return self._run(lambda selected: selected.generate_structured(prompt, response_model, task=task), task=task, manual_provider=provider)
+        return self.run(lambda selected: selected.generate_structured(prompt, response_model, task=task), task=task, manual_provider=provider)
