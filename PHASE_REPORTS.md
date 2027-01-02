@@ -669,3 +669,13 @@ Valid question banks and quiz definitions can be created. Users can start quizze
 1. Review and approve the `feat/phase-3-quiz-engine` branch and its pull request if created.
 2. Confirm whether the accepted time-limit enforcement and manual-review workflow debt should be scheduled before or after Phase 4.
 3. Preserve the existing decision to schedule PDF table extraction improvement before Vocabulary Extractor implementation.
+
+## Amendment — Phase 3 Push Verification — 2027-01-02
+
+- Branch `feat/phase-3-quiz-engine` was pushed to `origin/feat/phase-3-quiz-engine` without force-push.
+- Backend commit: `e10bf9f` (`feat: add shared quiz engine backend`).
+- Frontend commit: `bc14819` (`feat: connect shared quiz engine practice UI`).
+- Reporting commit: `23ee4d0` (`docs: report Phase 3 quiz engine milestone`).
+- Final frontend contract correction: `fd735e4` (`fix: type quiz feedback response fields`).
+- The final local and remote feature branch commit is `fd735e4` and the working tree is clean.
+- Remote root verification shows `.env.example`, `.gitignore`, `AGENTS.md`, `DEVELOPMENT_STATUS.md`, `PHASE_REPORTS.md`, `PROJECT_CORE.md`, `README.md`, `backend/`, `frontend/`, and `pyproject.toml` directly at the repository root.
