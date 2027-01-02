@@ -22,7 +22,7 @@ class TextParser(DocumentParser):
         for line_number, line in enumerate(text.splitlines(), start=1):
             if not line.strip():
                 continue
-            value = line.rstrip()
+            value = line.rstrip(" ")
             if value.startswith("#"):
                 block_type = BlockType.HEADING
             elif value.lstrip().startswith(("- ", "* ", "• ")):

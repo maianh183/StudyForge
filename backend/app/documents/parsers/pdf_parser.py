@@ -16,10 +16,18 @@ def _grid(table, page_number):
         return None
     # Keep row one selectable even when the header is ambiguous.
     source = {"page_number": page_number, "bbox": list(table.bbox)}
-    return ParsedBlock(block_type=BlockType.TABLE, payload={
-        "headers": values[0], "rows": values[1:], "column_count": table.col_count,
-        "row_count": len(values)-1, "cells": cells, "header_candidate": True,
-    }, source_reference=SourceReference(reference_type="pdf", reference_data=source))
+    return ParsedBlock(
+        block_type=BlockType.TABLE,
+        payload={
+            "headers": values[0],
+            "rows": values[1:],
+            "column_count": table.col_count,
+            "row_count": len(values) - 1,
+            "cells": cells,
+            "header_candidate": True,
+        },
+        source_reference=SourceReference(reference_type="pdf", reference_data=source),
+    )
 
 
 class PdfParser(DocumentParser):
@@ -31,7 +39,11 @@ class PdfParser(DocumentParser):
         with fitz.open(path) as document:
             for page_number, page in enumerate(document, start=1):
                 source = SourceReference(reference_type="pdf", reference_data={"page_number": page_number})
-                blocks.append(ParsedBlock(block_type=BlockType.PAGE_BOUNDARY, payload=source.reference_data, source_reference=source))
+                blocks.append(
+                    ParsedBlock(
+                        block_type=BlockType.PAGE_BOUNDARY, payload=source.reference_data, source_reference=source
+                    )
+                )
                 if not page.get_text().strip():
                     warnings.append(f"Page {page_number} contains no extractable text")
                     continue
@@ -48,8 +60,12 @@ class PdfParser(DocumentParser):
                 except Exception:
                     warnings.append(f"Table detection failed on page {page_number}. Review source text.")
                 if not boxes:
-                    warnings.append(f"Page {page_number} has no reliable ruled grid. Paste tab-separated text to map columns manually.")
-                for part in page.get_text("dict", flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]:
+                    warnings.append(
+                        f"Page {page_number} has no reliable ruled grid. Paste tab-separated text to map columns manually."
+                    )
+                for part in page.get_text("dict", flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)[
+                    "blocks"
+                ]:
                     for line in part.get("lines", []):
                         spans = []
                         for span in line["spans"]:
@@ -58,6 +74,13 @@ class PdfParser(DocumentParser):
                                 spans.append(span["text"])
                         value = "".join(spans).strip()
                         if value:
-                            ordered.append((line["bbox"][1], ParsedBlock(block_type=BlockType.PARAGRAPH, content=value, source_reference=source)))
+                            ordered.append(
+                                (
+                                    line["bbox"][1],
+                                    ParsedBlock(
+                                        block_type=BlockType.PARAGRAPH, content=value, source_reference=source
+                                    ),
+                                )
+                            )
                 blocks.extend(block for _, block in sorted(ordered, key=lambda item: item[0]))
         return ParsedDocument(blocks=blocks, warnings=warnings)
