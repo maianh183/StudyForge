@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api'
+export const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api'
 
 export type DocumentStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'COMPLETED_WITH_WARNINGS' | 'FAILED'
 export type StudyDocument = { id: string; original_filename: string; display_name: string; file_type: string; file_size: number; processing_status: DocumentStatus; extraction_warnings: string[]; error_message?: string | null; created_at: string; updated_at: string }
@@ -24,8 +24,8 @@ async function ensureOk(response: Response, fallback: string): Promise<void> {
   }
 }
 
-export async function listDocuments(search = ''): Promise<StudyDocument[]> {
-  const response = await fetch(`${API_BASE}/documents${search ? `?search=${encodeURIComponent(search)}` : ''}`)
+export async function listDocuments(search = '', skip = 0): Promise<StudyDocument[]> {
+  const response = await fetch(`${API_BASE}/documents${skip || search ? `?skip=${skip}&search=${encodeURIComponent(search)}` : ''}`)
   await ensureOk(response, 'Documents are unavailable')
   return response.json()
 }
@@ -68,7 +68,7 @@ export async function deleteDocument(id: string): Promise<void> {
 }
 
 export type Quiz = { id: string; title: string; description?: string | null; question_count: number; randomize_questions: boolean; randomize_options: boolean; time_limit_seconds?: number | null; feedback_policy: 'IMMEDIATE' | 'AFTER_SUBMISSION'; created_at: string }
-export type QuizQuestion = { id: string; position: number; question_id: string; question_type: string; prompt: string; options: Array<{ id: string; label: string }>; answer?: unknown; max_points: number; feedback_status?: string | null; feedback_explanation?: string | null }
+export type QuizQuestion = { id: string; position: number; question_id: string; question_type: string; prompt: string; options: Array<{ id: string; label: string }>; answer?: unknown; max_points: number; feedback_correct_answer?: unknown; feedback_status?: string | null; feedback_explanation?: string | null }
 export type QuizSession = { id: string; quiz_id: string; mode: 'PRACTICE' | 'ASSESSMENT'; state: string; feedback_policy: string; questions: QuizQuestion[]; started_at: string; deadline_at?: string | null; remaining_seconds?: number | null; submitted_at?: string | null }
 export type QuizResult = { session_id: string; earned_points: number; max_points: number; percentage?: number | null; correct_count: number; incorrect_count: number; unanswered_count: number; pending_count: number; is_final: boolean; score_status: string; items: Array<{ session_question_id: string; status: string; earned_points: number; max_points: number; answer?: unknown; correct_answer?: unknown; explanation?: string | null }> }
 
