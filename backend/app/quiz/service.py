@@ -1,5 +1,7 @@
 import random
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from math import ceil
+from typing import Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,6 +16,13 @@ class QuizServiceError(ValueError):
 
 
 class QuizService:
+    def __init__(self, clock: Callable[[], datetime] | None = None) -> None:
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+
+    def _now(self) -> datetime:
+        current = self.clock()
+        return current.astimezone(timezone.utc).replace(tzinfo=None) if current.tzinfo else current
+
     def question_response(self, question: Question, db: Session) -> QuestionResponse:
         options = db.scalars(select(QuestionOption).where(QuestionOption.question_id == question.id).order_by(QuestionOption.display_order)).all()
         return QuestionResponse(id=question.id, question_type=question.question_type, prompt=question.prompt, options=[QuestionOptionInput(id=o.option_key, label=o.label) for o in options], explanation=question.explanation, max_points=question.max_points, difficulty=question.difficulty, tags=question.tags or [], origin=question.origin, source_reference_id=question.source_reference_id, learning_context=question.learning_context, created_at=question.created_at, updated_at=question.updated_at)
@@ -35,7 +44,7 @@ class QuizService:
         found = {item.id for item in questions}
         if found != set(data.question_ids):
             raise QuizServiceError("One or more question identifiers do not exist")
-        quiz = Quiz(title=data.title, description=data.description, question_count=data.question_count or len(data.question_ids), randomize_questions=data.randomize_questions, randomize_options=data.randomize_options, time_limit_seconds=data.time_limit_seconds, feedback_policy=data.feedback_policy.value, scoring_policy={})
+        quiz = Quiz(title=data.title, description=data.description, question_count=data.question_count or len(data.question_ids), randomize_questions=data.randomize_questions, randomize_options=data.randomize_options, time_limit_seconds=data.time_limit_seconds, feedback_policy=data.feedback_policy.value, scoring_policy=data.scoring_policy)
         db.add(quiz)
         db.flush()
         db.add_all([QuizQuestion(quiz_id=quiz.id, question_id=question_id, position=index) for index, question_id in enumerate(data.question_ids)])
@@ -45,7 +54,7 @@ class QuizService:
 
     @staticmethod
     def quiz_response(quiz: Quiz) -> QuizResponse:
-        return QuizResponse(id=quiz.id, title=quiz.title, description=quiz.description, question_count=quiz.question_count, randomize_questions=quiz.randomize_questions, randomize_options=quiz.randomize_options, time_limit_seconds=quiz.time_limit_seconds, feedback_policy=quiz.feedback_policy, created_at=quiz.created_at)
+        return QuizResponse(id=quiz.id, title=quiz.title, description=quiz.description, question_count=quiz.question_count, randomize_questions=quiz.randomize_questions, randomize_options=quiz.randomize_options, time_limit_seconds=quiz.time_limit_seconds, feedback_policy=quiz.feedback_policy, scoring_policy=quiz.scoring_policy or {"type": "EXACT"}, created_at=quiz.created_at)
 
     def list_quizzes(self, db: Session) -> list[QuizResponse]:
         return [self.quiz_response(quiz) for quiz in db.scalars(select(Quiz).order_by(Quiz.created_at.desc())).all()]
@@ -75,7 +84,8 @@ class QuizService:
         links = db.scalars(select(QuizQuestion).where(QuizQuestion.quiz_id == quiz.id).order_by(QuizQuestion.position)).all()
         questions = {item.id: item for item in db.scalars(select(Question).where(Question.id.in_([link.question_id for link in links]))).all()}
         ordered = [questions[link.question_id] for link in links]
-        session = QuizSession(quiz_id=quiz.id, mode=mode.value, state=SessionState.IN_PROGRESS.value, feedback_policy=FeedbackPolicy.IMMEDIATE.value if mode == QuizMode.PRACTICE else FeedbackPolicy.AFTER_SUBMISSION.value)
+        started_at = self._now()
+        session = QuizSession(quiz_id=quiz.id, mode=mode.value, state=SessionState.IN_PROGRESS.value, feedback_policy=FeedbackPolicy.IMMEDIATE.value if mode == QuizMode.PRACTICE else FeedbackPolicy.AFTER_SUBMISSION.value, started_at=started_at, deadline_at=started_at + timedelta(seconds=quiz.time_limit_seconds) if quiz.time_limit_seconds else None)
         db.add(session)
         db.flush()
         rng = random.Random(session.id)
@@ -92,6 +102,20 @@ class QuizService:
         db.refresh(session)
         return self.session_response(db, session)
 
+    def _expired(self, session: QuizSession) -> bool:
+        return session.deadline_at is not None and self._now() >= session.deadline_at
+
+    def get_session(self, db: Session, session_id: str) -> QuizSessionResponse:
+        session = db.get(QuizSession, session_id)
+        if not session:
+            raise QuizServiceError("Session not found")
+        self._enforce_deadline(db, session)
+        return self.session_response(db, session)
+
+    def _enforce_deadline(self, db: Session, session: QuizSession) -> None:
+        if session.state == SessionState.IN_PROGRESS.value and self._expired(session):
+            self._finalize(db, session, SessionState.EXPIRED.value)
+
     def session_response(self, db: Session, session: QuizSession, disclose: bool = False) -> QuizSessionResponse:
         rows = db.scalars(select(QuizSessionQuestion).where(QuizSessionQuestion.session_id == session.id).order_by(QuizSessionQuestion.position)).all()
         answers = {item.session_question_id: item.answer for item in db.scalars(select(UserAnswer).where(UserAnswer.session_question_id.in_([row.id for row in rows]))).all()}
@@ -107,12 +131,16 @@ class QuizService:
                 feedback_correct = feedback.correct_answer
                 feedback_explanation = feedback.explanation
             items.append(QuizSessionQuestionResponse(id=row.id, position=row.position, question_id=row.question_id, question_type=snap["question_type"], prompt=snap["prompt"], options=snap.get("options", []), answer=answers.get(row.id), max_points=row.max_points, feedback_status=feedback_status, feedback_correct_answer=feedback_correct, feedback_explanation=feedback_explanation))
-        return QuizSessionResponse(id=session.id, quiz_id=session.quiz_id, mode=session.mode, state=session.state, feedback_policy=session.feedback_policy, questions=items, started_at=session.started_at, submitted_at=session.submitted_at)
+        remaining = None
+        if session.deadline_at is not None and session.state == SessionState.IN_PROGRESS.value:
+            remaining = max(0, ceil((session.deadline_at - self._now()).total_seconds()))
+        return QuizSessionResponse(id=session.id, quiz_id=session.quiz_id, mode=session.mode, state=session.state, feedback_policy=session.feedback_policy, questions=items, started_at=session.started_at, deadline_at=session.deadline_at, remaining_seconds=remaining, submitted_at=session.submitted_at)
 
     def save_answer(self, db: Session, session_id: str, data: AnswerRequest) -> QuizSessionResponse:
         session = db.get(QuizSession, session_id)
         if not session:
             raise QuizServiceError("Session not found")
+        self._enforce_deadline(db, session)
         if session.state != SessionState.IN_PROGRESS.value:
             raise QuizServiceError("Answers cannot be changed after submission")
         row = db.get(QuizSessionQuestion, data.session_question_id)
@@ -130,30 +158,42 @@ class QuizService:
         session = db.get(QuizSession, session_id)
         if not session:
             raise QuizServiceError("Session not found")
+        self._enforce_deadline(db, session)
         existing = db.scalar(select(AssessmentResult).where(AssessmentResult.session_id == session.id))
         if existing:
+            return self.result_response(db, session, existing)
+        return self._finalize(db, session, SessionState.COMPLETED.value)
+
+    def _finalize(self, db: Session, session: QuizSession, target_state: str) -> AssessmentResultResponse:
+        existing = db.scalar(select(AssessmentResult).where(AssessmentResult.session_id == session.id))
+        if existing:
+            session.state = target_state
+            db.commit()
             return self.result_response(db, session, existing)
         rows = db.scalars(select(QuizSessionQuestion).where(QuizSessionQuestion.session_id == session.id).order_by(QuizSessionQuestion.position)).all()
         answers = {item.session_question_id: item.answer for item in db.scalars(select(UserAnswer).where(UserAnswer.session_question_id.in_([row.id for row in rows]))).all()}
         results = [assess_question(row.snapshot["question_type"], row.snapshot["answer_spec"], answers.get(row.id), row.max_points, row.snapshot.get("explanation")) for row in rows]
         earned = sum(item.earned_points for item in results)
         maximum = sum(item.max_points for item in results)
-        summary = AssessmentResult(session_id=session.id, earned_points=earned, max_points=maximum, percentage=(earned / maximum * 100 if maximum else None), correct_count=sum(item.status == "CORRECT" for item in results), incorrect_count=sum(item.status == "INCORRECT" for item in results), unanswered_count=sum(item.status == "UNANSWERED" for item in results), pending_count=sum(item.status == "PENDING" for item in results))
+        pending_count = sum(item.status.value == "PENDING" for item in results)
+        summary = AssessmentResult(session_id=session.id, earned_points=earned, max_points=maximum, percentage=(earned / maximum * 100 if maximum and pending_count == 0 else None), correct_count=sum(item.status.value == "CORRECT" for item in results), incorrect_count=sum(item.status.value == "INCORRECT" for item in results), unanswered_count=sum(item.status.value == "UNANSWERED" for item in results), pending_count=pending_count, is_final=pending_count == 0)
         db.add(summary)
         db.flush()
         for row, item in zip(rows, results):
             db.add(QuestionAssessmentResult(assessment_result_id=summary.id, session_question_id=row.id, status=item.status.value, earned_points=item.earned_points, max_points=item.max_points, answer=item.answer, correct_answer=item.correct_answer, explanation=item.explanation))
-        session.state = SessionState.COMPLETED.value
-        session.submitted_at = datetime.now(timezone.utc)
+        session.state = target_state
+        session.submitted_at = self._now()
         db.commit()
         return self.result_response(db, session, summary)
 
     def result_response(self, db: Session, session: QuizSession, summary: AssessmentResult) -> AssessmentResultResponse:
         items = db.scalars(select(QuestionAssessmentResult).where(QuestionAssessmentResult.assessment_result_id == summary.id)).all()
-        return AssessmentResultResponse(session_id=session.id, earned_points=summary.earned_points, max_points=summary.max_points, percentage=summary.percentage, correct_count=summary.correct_count, incorrect_count=summary.incorrect_count, unanswered_count=summary.unanswered_count, pending_count=summary.pending_count, items=[AssessmentItemResponse(session_question_id=item.session_question_id, status=item.status, earned_points=item.earned_points, max_points=item.max_points, answer=item.answer, correct_answer=item.correct_answer, explanation=item.explanation) for item in items])
+        return AssessmentResultResponse(session_id=session.id, earned_points=summary.earned_points, max_points=summary.max_points, percentage=summary.percentage, correct_count=summary.correct_count, incorrect_count=summary.incorrect_count, unanswered_count=summary.unanswered_count, pending_count=summary.pending_count, is_final=summary.is_final, score_status="FINAL" if summary.is_final else "PENDING_REVIEW", items=[AssessmentItemResponse(session_question_id=item.session_question_id, status=item.status, earned_points=item.earned_points, max_points=item.max_points, answer=item.answer, correct_answer=item.correct_answer, explanation=item.explanation) for item in items])
 
     def results(self, db: Session, session_id: str) -> AssessmentResultResponse:
         session = db.get(QuizSession, session_id)
+        if session:
+            self._enforce_deadline(db, session)
         summary = db.scalar(select(AssessmentResult).where(AssessmentResult.session_id == session_id)) if session else None
         if not session or not summary:
             raise QuizServiceError("Assessment results are not available")

@@ -176,10 +176,10 @@ def start_quiz_session(quiz_id: str, request: StartSessionRequest, db: Session =
 
 @router.get("/quiz/sessions/{session_id}", response_model=QuizSessionResponse)
 def get_quiz_session(session_id: str, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> QuizSessionResponse:
-    session = db.get(__import__("app.models", fromlist=["QuizSession"]).QuizSession, session_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-    return service.session_response(db, session)
+    try:
+        return service.get_session(db, session_id)
+    except QuizServiceError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.post("/quiz/sessions/{session_id}/answers", response_model=QuizSessionResponse)

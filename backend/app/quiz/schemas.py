@@ -64,7 +64,7 @@ class QuestionCreate(BaseModel):
     options: list[QuestionOptionInput] = Field(default_factory=list, max_length=100)
     answer_spec: dict[str, Any]
     explanation: str | None = Field(default=None, max_length=10000)
-    max_points: float = Field(default=1, gt=0, le=1000)
+    max_points: float = Field(default=1, ge=0, le=1000)
     difficulty: str | None = Field(default=None, max_length=32)
     tags: list[str] = Field(default_factory=list, max_length=50)
     origin: QuestionOrigin = QuestionOrigin.USER_CREATED
@@ -110,6 +110,14 @@ class QuizCreate(BaseModel):
     randomize_options: bool = False
     time_limit_seconds: int | None = Field(default=None, ge=1, le=86400)
     feedback_policy: FeedbackPolicy = FeedbackPolicy.AFTER_SUBMISSION
+    scoring_policy: dict[str, Any] = Field(default_factory=lambda: {"type": "EXACT"})
+
+    @field_validator("scoring_policy")
+    @classmethod
+    def supported_scoring_policy(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if value.get("type", "EXACT") != "EXACT":
+            raise ValueError("Only the EXACT scoring policy is supported in Phase 3")
+        return {"type": "EXACT"}
 
 
 class QuizResponse(BaseModel):
@@ -121,6 +129,7 @@ class QuizResponse(BaseModel):
     randomize_options: bool
     time_limit_seconds: int | None
     feedback_policy: FeedbackPolicy
+    scoring_policy: dict[str, Any]
     created_at: datetime
 
 
@@ -155,6 +164,8 @@ class QuizSessionResponse(BaseModel):
     feedback_policy: FeedbackPolicy
     questions: list[QuizSessionQuestionResponse]
     started_at: datetime
+    deadline_at: datetime | None = None
+    remaining_seconds: int | None = None
     submitted_at: datetime | None = None
 
 
@@ -177,6 +188,8 @@ class AssessmentResultResponse(BaseModel):
     incorrect_count: int
     unanswered_count: int
     pending_count: int
+    is_final: bool
+    score_status: str
     items: list[AssessmentItemResponse]
 
 

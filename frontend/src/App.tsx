@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { answerQuiz, createPastedDocument, createSyntheticQuiz, deleteDocument, getDocumentContent, getHealth, getProviderSettings, listDocuments, listQuizzes, renameDocument, retryDocument, startQuiz, submitQuiz, uploadDocuments, type DocumentContent, type Quiz, type QuizQuestion, type QuizResult, type QuizSession, type StudyDocument } from './api'
+import { answerQuiz, createPastedDocument, createSyntheticQuiz, deleteDocument, getDocumentContent, getHealth, getProviderSettings, getQuizSession, listDocuments, listQuizzes, renameDocument, retryDocument, startQuiz, submitQuiz, uploadDocuments, type DocumentContent, type Quiz, type QuizQuestion, type QuizResult, type QuizSession, type StudyDocument } from './api'
 
 const navigation = [
   ['/', 'Dashboard', '⌂'], ['/documents', 'Documents', '▤'], ['/courses', 'Courses', '◈'], ['/vocabulary', 'Vocabulary', '文'],
@@ -60,6 +60,18 @@ function QuestionInput({ question, onAnswer }: { question: QuizQuestion; onAnswe
   return <input className="quiz-input" value={String(value)} onChange={(event) => onAnswer(question.question_type === 'FILL_IN_THE_BLANK' ? event.target.value.split(',').map((item) => item.trim()) : question.question_type === 'NUMERICAL' ? Number(event.target.value) : event.target.value)} placeholder={question.question_type === 'FILL_IN_THE_BLANK' ? 'Enter answers separated by commas' : 'Your answer'} />
 }
 
+function SafeQuestionPrompt({ value }: { value: string }) {
+  const lines = value.split('\n')
+  let inCode = false
+  return <div className="question-prompt">{lines.map((line, lineIndex) => {
+    if (line.trim().startsWith('```')) { inCode = !inCode; return null }
+    if (inCode) return <pre key={lineIndex}><code>{line}</code></pre>
+    const list = line.match(/^\s*[-*]\s+(.*)$/)
+    const inline = line.split(/(`[^`]+`)/g).map((part, index) => part.startsWith('`') && part.endsWith('`') ? <code key={index}>{part.slice(1, -1)}</code> : part)
+    return list ? <li key={lineIndex}>{list[1]}</li> : <div key={lineIndex}>{inline}</div>
+  })}</div>
+}
+
 function PracticePage() {
   const [quizzes, setQuizzes] = useState<Quiz[]>([])
   const [session, setSession] = useState<QuizSession | null>(null)
@@ -68,14 +80,27 @@ function PracticePage() {
   const [mode, setMode] = useState<'PRACTICE' | 'ASSESSMENT'>('PRACTICE')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null)
   const load = useCallback(async () => { try { setQuizzes(await listQuizzes()) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Quiz library is unavailable') } }, [])
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (!session?.deadline_at || session.state !== 'IN_PROGRESS') { setRemainingSeconds(session?.remaining_seconds ?? null); return }
+    setRemainingSeconds(session.remaining_seconds ?? null)
+    const interval = window.setInterval(() => {
+      setRemainingSeconds((current) => {
+        if (current === null) return null
+        if (current <= 1) { void getQuizSession(session.id).then(setSession).catch((cause) => setError(cause instanceof Error ? cause.message : 'Quiz session is unavailable')); return 0 }
+        return current - 1
+      })
+    }, 1000)
+    return () => window.clearInterval(interval)
+  }, [session?.id, session?.deadline_at, session?.state, session?.remaining_seconds])
   const ensureSynthetic = async () => { setBusy(true); setError(''); try { await createSyntheticQuiz(); await load() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Synthetic quiz creation failed') } finally { setBusy(false) } }
   const begin = async (quiz: Quiz) => { setBusy(true); setError(''); try { setSession(await startQuiz(quiz.id, mode)); setResult(null); setIndex(0) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Quiz could not be started') } finally { setBusy(false) } }
   const save = async (answer: unknown) => { if (!session) return; try { setSession(await answerQuiz(session.id, session.questions[index].id, answer)) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Answer could not be saved') } }
   const finish = async () => { if (!session) return; setBusy(true); try { setResult(await submitQuiz(session.id)); setSession(null) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Quiz submission failed') } finally { setBusy(false) } }
-  if (result) return <Page title="Practice result" eyebrow="Deterministic assessment"><div className="card result-card"><div className="result-score">{result.percentage === null ? 'Pending review' : `${result.percentage?.toFixed(0)}%`}</div><p>{result.earned_points} / {result.max_points} points</p><div className="result-stats"><span>Correct <strong>{result.correct_count}</strong></span><span>Incorrect <strong>{result.incorrect_count}</strong></span><span>Unanswered <strong>{result.unanswered_count}</strong></span><span>Pending <strong>{result.pending_count}</strong></span></div><div className="result-items">{result.items.map((item, itemIndex) => <div key={item.session_question_id}><span>Question {itemIndex + 1}</span><strong>{item.status}</strong>{item.explanation && <small>{item.explanation}</small>}</div>)}</div><button className="primary" onClick={() => { setResult(null); void load() }}>Back to quiz library</button></div></Page>
-  if (session) { const question = session.questions[index]; return <Page title="Quiz player" eyebrow={`${session.mode === 'PRACTICE' ? 'Practice' : 'Assessment'} · ${index + 1} of ${session.questions.length}`}><div className="quiz-progress"><span style={{ width: `${((index + 1) / session.questions.length) * 100}%` }} /></div><div className="card quiz-card"><div className="quiz-type">{question.question_type.replace(/_/g, ' ')}</div><h2>{question.prompt}</h2><QuestionInput question={question} onAnswer={(answer) => { void save(answer) }} />{question.feedback_status && <div className="quiz-feedback"><strong>{question.feedback_status}</strong>{question.feedback_explanation && <span>{question.feedback_explanation}</span>}</div>}<div className="quiz-navigation"><button className="secondary" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>Previous</button>{index < session.questions.length - 1 ? <button className="primary" onClick={() => setIndex((value) => value + 1)}>Next</button> : <button className="primary" disabled={busy} onClick={() => void finish()}>Submit quiz</button>}</div></div><div className="quiz-dots">{session.questions.map((item, itemIndex) => <button key={item.id} className={item.answer !== undefined && item.answer !== null ? 'answered' : ''} onClick={() => setIndex(itemIndex)}>{itemIndex + 1}</button>)}</div></Page> }
+  if (result) return <Page title="Practice result" eyebrow="Deterministic assessment"><div className="card result-card"><div className="result-score">{result.is_final ? `${result.percentage?.toFixed(0) ?? '0'}%` : 'Pending review'}</div><p>{result.score_status === 'PENDING_REVIEW' ? 'Provisional score' : `${result.earned_points} / ${result.max_points} points`}</p><div className="result-stats"><span>Correct <strong>{result.correct_count}</strong></span><span>Incorrect <strong>{result.incorrect_count}</strong></span><span>Unanswered <strong>{result.unanswered_count}</strong></span><span>Pending <strong>{result.pending_count}</strong></span></div><div className="result-items">{result.items.map((item, itemIndex) => <div key={item.session_question_id}><span>Question {itemIndex + 1}</span><strong>{item.status}</strong>{item.explanation && <small>{item.explanation}</small>}</div>)}</div><button className="primary" onClick={() => { setResult(null); void load() }}>Back to quiz library</button></div></Page>
+  if (session) { const question = session.questions[index]; return <Page title="Quiz player" eyebrow={`${session.mode === 'PRACTICE' ? 'Practice' : 'Assessment'} · ${index + 1} of ${session.questions.length}`}><div className="quiz-progress"><span style={{ width: `${((index + 1) / session.questions.length) * 100}%` }} /></div>{remainingSeconds !== null && <div className="quiz-timer" aria-live="polite">Time remaining {Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, '0')}</div>}{session.state === 'EXPIRED' && <div className="error-banner">This quiz has expired. Your saved answers were preserved.</div>}<div className="card quiz-card"><div className="quiz-type">{question.question_type.replace(/_/g, ' ')}</div><SafeQuestionPrompt value={question.prompt} /><QuestionInput question={question} onAnswer={(answer) => { void save(answer) }} />{question.feedback_status && <div className="quiz-feedback"><strong>{question.feedback_status}</strong>{question.feedback_explanation && <span>{question.feedback_explanation}</span>}</div>}<div className="quiz-navigation"><button className="secondary" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>Previous</button>{index < session.questions.length - 1 ? <button className="primary" onClick={() => setIndex((value) => value + 1)}>Next</button> : <button className="primary" disabled={busy || session.state === 'EXPIRED'} onClick={() => void finish()}>Submit quiz</button>}</div></div><div className="quiz-dots">{session.questions.map((item, itemIndex) => <button key={item.id} className={item.answer !== undefined && item.answer !== null ? 'answered' : ''} onClick={() => setIndex(itemIndex)}>{itemIndex + 1}</button>)}</div></Page> }
   return <Page title="Practice" eyebrow="Shared quiz engine"><div className="document-toolbar"><div><p>Practice with persistent quizzes built from validated question banks.</p></div><button className="primary" disabled={busy} onClick={() => void ensureSynthetic()}>Load synthetic practice set</button></div>{error && <div className="error-banner">{error}</div>}{!quizzes.length ? <div className="card empty"><div className="empty-icon">✦</div><h3>No quizzes yet</h3><p>Load the clearly labeled synthetic set to verify the quiz engine.</p></div> : <div className="quiz-library">{quizzes.map((quiz) => <article className="card quiz-library-row" key={quiz.id}><div><span className="eyebrow">{quiz.feedback_policy === 'IMMEDIATE' ? 'Practice' : 'Assessment'}</span><h3>{quiz.title}</h3><p>{quiz.description}</p><small>{quiz.question_count} questions</small></div><div className="quiz-start"><select aria-label="Quiz mode" value={mode} onChange={(event) => setMode(event.target.value as 'PRACTICE' | 'ASSESSMENT')}><option value="PRACTICE">Practice mode</option><option value="ASSESSMENT">Assessment mode</option></select><button className="primary" onClick={() => void begin(quiz)}>Start quiz</button></div></article>)}</div>}</Page>
 }
 

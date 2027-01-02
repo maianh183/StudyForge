@@ -123,6 +123,7 @@ class QuizSession(Base):
     state: Mapped[str] = mapped_column(String(32), nullable=False, default="CREATED", index=True)
     feedback_policy: Mapped[str] = mapped_column(String(32), nullable=False)
     started_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
@@ -159,6 +160,7 @@ class AssessmentResult(Base):
     incorrect_count: Mapped[int] = mapped_column(Integer, nullable=False)
     unanswered_count: Mapped[int] = mapped_column(Integer, nullable=False)
     pending_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_final: Mapped[bool] = mapped_column(nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
 
