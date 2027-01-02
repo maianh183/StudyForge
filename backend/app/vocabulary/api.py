@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import VocabularyCollection as Collection
 from app.vocabulary import collections as store
-from app.vocabulary import extraction
+from app.vocabulary import extraction, generation
+from app.vocabulary.mastery import mastery
+from app.vocabulary.schemas import Practice, Direction
 from app.vocabulary.schemas import Entry, Import, Mapping, Metadata
 
 router = APIRouter(prefix="/api/vocabulary", tags=["Vocabulary"])
@@ -50,8 +52,13 @@ def library(
 
 
 def summary(db, item, rows):
+    stats = mastery(db, item.id)
     return dict(
-        **store.serialize(item), count=len(rows), groups=sorted({e.data["group"] for e in rows if e.data["group"]})
+        **store.serialize(item),
+        attempts=sum(s["attempts"] for s in stats),
+        correct=sum(s["correct"] for s in stats),
+        count=len(rows),
+        groups=sorted({e.data["group"] for e in rows if e.data["group"]}),
     )
 
 
@@ -102,3 +109,35 @@ def edit_entry(key: str, entry_id: str, data: Entry, db: Database):
 @router.delete("/collections/{key}/entries/{entry_id}")
 def delete_entry(key: str, entry_id: str, db: Database):
     return store.change_entry(db, store.collection(db, key), entry_id, None)
+
+
+@router.get("/collections/{key}/mastery")
+def progress(
+    key: str,
+    db: Database,
+    direction: Direction | None = None,
+    entry_id: str | None = None,
+    incorrect: bool = False,
+    recent: bool = False,
+    weak: bool = False,
+):
+    store.collection(db, key)
+    return [
+        item
+        for item in mastery(db, key)
+        if (not direction or item["direction"] == direction)
+        and (not entry_id or item["entry_id"] == entry_id)
+        and (not incorrect or item["incorrect"])
+        and (not recent or item["recent"])
+        and (not weak or item["weak"])
+    ]
+
+
+@router.post("/collections/{key}/eligible")
+def eligible(key: str, data: Practice, db: Database):
+    return generation.generate(db, store.collection(db, key), data, preview=True)
+
+
+@router.post("/collections/{key}/quizzes")
+def generate(key: str, data: Practice, db: Database):
+    return generation.generate(db, store.collection(db, key), data, preview=False)

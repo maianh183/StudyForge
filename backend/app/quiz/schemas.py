@@ -214,6 +214,8 @@ def validate_question_definition(question_type: QuestionType, options: list[Ques
         if not isinstance(answer_spec.get("correct"), bool):
             raise ValueError("TRUE_FALSE requires a boolean correct value")
     elif question_type == QuestionType.SHORT_ANSWER:
+        if answer_spec.get("unicode_form", "NFKC") not in ("NFKC", "NFC"):
+            raise ValueError("Unsupported Unicode normalization")
         if not isinstance(answer_spec.get("accepted_answers"), list) or not answer_spec["accepted_answers"]:
             raise ValueError("SHORT_ANSWER requires accepted_answers")
     elif question_type == QuestionType.FILL_IN_THE_BLANK:

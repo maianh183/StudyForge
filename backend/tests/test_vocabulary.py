@@ -123,3 +123,109 @@ def test_paste_headerless_selection_and_management(client):
     assert client.put(path, json={"name": "New"}).json()["name"] == "New"
     assert client.delete(path).is_success
     assert client.get(path).status_code == 404
+
+
+DIRECTIONS = ["WORD_TO_READING", "WORD_TO_MEANING", "READING_TO_WORD", "MEANING_TO_WORD"]
+
+
+def start(client, path, **options):
+    config = dict(directions=DIRECTIONS, format="typing", mode="ASSESSMENT", randomize_questions=False)
+    config.update(options)
+    quiz = post(client, path + "/quizzes", config)
+    return post(client, Q + "/definitions/" + quiz["quiz_id"] + "/sessions", {"mode": config["mode"]})
+
+
+def answer(client, session, i, value):
+    return post(
+        client,
+        Q + "/sessions/" + session["id"] + "/answers",
+        dict(session_question_id=session["questions"][i]["id"], answer=value),
+    )
+
+
+@pytest.mark.parametrize("ext", ["xlsx", "pdf"])
+def test_end_to_end_and_review(client, ext):
+    path = import_table(client, ext)
+    assert post(client, path + "/eligible", dict(directions=DIRECTIONS))["eligible"] == 8
+    session = start(client, path)
+    url = Q + "/sessions/" + session["id"]
+    answer(client, session, 0, "がっこう")
+    client.engine.dispose()
+    assert client.get(url).json()["questions"][0]["answer"] == "がっこう"
+    for i, value in enumerate(["ねこ", "truong hoc", "cat", "学校", "猫", "学校", "猫"], 1):
+        answer(client, session, i, value)
+    result = post(client, url + "/submit")
+    assert result["correct_count"] == 7 and result["incorrect_count"] == 1
+    assert post(client, url + "/submit") == result
+    stats = client.get(path + "/mastery").json()
+    assert len(stats) == 8 and all(s["attempts"] == 1 for s in stats)
+    weak = client.get(path + "/mastery?weak=true&recent=true").json()
+    assert len(weak) == 1 and weak[0]["direction"] == "WORD_TO_MEANING"
+    review = start(client, path, review="incorrect")
+    assert len(review["questions"]) == 1
+    assert client.get(path + "/mastery").json() == stats
+    answer(client, review, 0, "  TRƯỜNG  học ")
+    assert post(client, Q + "/sessions/" + review["id"] + "/submit")["correct_count"] == 1
+    assert client.get(url + "/results").json() == result
+    assert client.get(path + "/mastery?incorrect=true").json()[0]["accuracy"] == 0.5
+
+
+def manual(client, rows):
+    path = C + "/" + post(client, C, {"name": "Japanese"})["id"]
+    for word, readings, meanings in rows:
+        post(client, path + "/entries", dict(word=word, readings=readings, meanings=meanings))
+    return path
+
+
+def test_ambiguity_choices_and_alternatives(client):
+    path = manual(
+        client,
+        [
+            ("橋", ["はし", "きょう"], ["cầu", "cây cầu"]),
+            ("箸", ["はし"], ["đũa"]),
+            ("橋", ["はし"], ["bridge"]),
+            ("別", ["べつ"], ["cầu"]),
+            ("猫", ["ねこ"], ["mèo"]),
+        ],
+    )
+    first = client.get(path).json()["entries"][0]["id"]
+    config = {"entry_ids": [first], "seed": 42}
+    typed = start(client, path, **config)
+    for i, s in enumerate(["きょう", "bridge", "箸", "別"]):
+        answer(client, typed, i, s)
+    assert post(client, Q + "/sessions/" + typed["id"] + "/submit")["correct_count"] == 4
+    choice = start(client, path, format="choice", **config)
+    assert choice["quiz_id"] == start(client, path, format="choice", **config)["quiz_id"]
+    for i, (q, expected, invalid) in enumerate(
+        zip(choice["questions"], ["はし", "cầu", "橋", "橋"], [{"きょう"}, {"bridge", "cây cầu"}, {"箸"}, {"別"}])
+    ):
+        labels = {o["label"]: o["id"] for o in q["options"]}
+        assert len(labels) == len(q["options"]) and 2 <= len(labels) <= 4
+        assert not invalid.intersection(labels)
+        answer(client, choice, i, labels[expected])
+    assert post(client, Q + "/sessions/" + choice["id"] + "/submit")["correct_count"] == 4
+
+
+def test_incomplete_fallback_edit_retire_and_history(client):
+    path = manual(client, [("学校", ["がっこう"], [])])
+    config = dict(directions=DIRECTIONS, format="choice")
+    preview = post(client, path + "/eligible", config)
+    assert preview["eligible"] == 2 and len(preview["warnings"]) == 4
+    session = start(client, path, format="choice")
+    assert session["questions"][0]["question_type"] == "SHORT_ANSWER"
+    url = Q + "/sessions/" + session["id"]
+    answer(client, session, 0, "gakkou")
+    result = post(client, url + "/submit")
+    assert result["incorrect_count"] == 1 and result["unanswered_count"] == 1
+    assert len(client.get(path + "/mastery").json()) == 1
+    active = start(client, path)
+    entry = path + "/entries/" + client.get(path).json()["entries"][0]["id"]
+    assert client.put(entry, json=dict(word="犬", meanings=["dog"])).is_success
+    assert client.get(path + "/mastery").json() == []
+    assert client.post(url + "/retake").status_code == 400
+    assert "犬" in start(client, path)["questions"][0]["prompt"]
+    assert client.delete(entry).is_success
+    assert client.delete(path).is_success
+    answer(client, active, 0, "がっこう")
+    assert post(client, Q + "/sessions/" + active["id"] + "/submit")["correct_count"] == 1
+    assert client.get(url + "/results").json() == result

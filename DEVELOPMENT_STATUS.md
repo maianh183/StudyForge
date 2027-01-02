@@ -13,3 +13,5 @@ The repository root is `D:\Code\StudyForge`. The official [repository](https://g
 
 ## Phase 4 progress
 The branch starts at `35709f7`. The existing PyMuPDF parser now preserves ruled tables and page positions. All 12 document and PDF fixture tests passed before vocabulary extraction began. Borderless and ambiguous pages require manual review.
+
+Collection import, editing, deterministic generation, shared assessment links and direction-specific review are implemented. The focused vocabulary and quiz suites passed 18 tests. Browser and full migration verification are pending.
