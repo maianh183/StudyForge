@@ -680,3 +680,7 @@ Valid question banks and quiz definitions can be created. Users can start quizze
 - The final implementation commit is `fd735e4`; this reporting amendment is commit `442e70b`. The working tree is clean.
 - Remote root verification shows `.env.example`, `.gitignore`, `AGENTS.md`, `DEVELOPMENT_STATUS.md`, `PHASE_REPORTS.md`, `PROJECT_CORE.md`, `README.md`, `backend/`, `frontend/`, and `pyproject.toml` directly at the repository root.
 
+
+## Amendment — Pull Request Access — 2027-01-02
+
+A pull request creation attempt for `feat/phase-3-quiz-engine` targeting `main` was rejected by the connected GitHub integration with HTTP 403 `Resource not accessible by integration`. The feature branch remains pushed and synchronized. No merge was attempted.
