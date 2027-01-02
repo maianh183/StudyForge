@@ -1,6 +1,7 @@
 """Single-process generation. Reserve each external attempt before releasing the DB connection."""
 
 import hashlib
+import re
 import json
 import time
 from datetime import datetime, timezone
@@ -193,7 +194,7 @@ def execute(db, task, data, schema, options, related, validate, probe):
     job = Job(task_category=task, fingerprint=fingerprint, related=related, provider=first, model=route.providers[first].model, stage="Preparing context")
     db.add(job)
     db.commit()
-    size = len(prompt.encode()) + len(json.dumps(schema.model_json_schema()).encode()) + 1024
+    size = len(prompt.encode()) + len(json.dumps(schema.model_json_schema()).encode()) + len((schema.__doc__ or "").encode()) + 1024
     attempts = {}
 
     def attempt(provider):
@@ -202,6 +203,11 @@ def execute(db, task, data, schema, options, related, validate, probe):
         rate = p.rates.get(name)
         reserve = 0
         if provider.paid:
+            # Reject likely secrets and local paths rather than forwarding them on any route.
+            if re.search(r"(?i)(?:sk-[\w-]{16,}|AIza[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[a-z]:\\\\|/(?:home|Users)/|[\w.+-]+@[\w.-]+\.[a-z]{2,})", prompt) or any(
+                key and key in prompt for key in (get_settings().openai_api_key, get_settings().gemini_api_key)
+            ):
+                raise failure(E.INVALID_REQUEST)
             count, amount = totals(db)
             if name not in options.authorize:
                 raise failure(E.BILLING)

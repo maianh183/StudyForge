@@ -125,3 +125,27 @@ def test_supported_exercises(client):
         d = review(client, path, d, i)
     assert post(client, path + "/quizzes", dict(count=9, mode="PRACTICE"))["quiz_id"]
     assert client.post(path + "/quizzes", json=dict(count=10, mode="PRACTICE")).status_code == 422
+
+
+def test_batched_outline(client):
+    doc = document(client, "# Topic\n" + "\n".join(str(i) + "x" * 500 for i in range(55)))
+    d = post(client, C, dict(title="Batch", documents=[doc]))
+    assert len(d["jobs"]) > 1
+    assert [s for ch in d["chapters"] for lesson in ch["lessons"] for s in lesson["sources"]] == [b["id"] for b in d["sources"]]
+    assert d["id"] == post(client, C, dict(title="Batch", documents=[doc]))["id"]
+
+
+@pytest.mark.parametrize(
+    "kind,key",
+    [
+        ("MULTIPLE_CHOICE", {"correct_option_ids": [{}]}),
+        ("FILL_IN_THE_BLANK", {"blanks": [{"accepted_answers": [[]]}]}),
+        ("SHORT_ANSWER", {"accepted_answers": [1]}),
+        ("NUMERICAL", {"correct": 1, "tolerance": False}),
+    ],
+)
+def test_bad_question_contract(kind, key):
+    from app.quiz.schemas import QuestionCreate
+
+    with pytest.raises(ValueError):
+        QuestionCreate(question_type=kind, prompt="Check", answer_spec=key, options=[dict(id="A", label="A"), dict(id="B", label="B")])

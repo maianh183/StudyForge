@@ -133,3 +133,49 @@ def test_restart_cache(client):
         assert set(db.scalars(select(GenerationJob.status))) == {"INTERRUPTED", "COMPLETED"}
         run(db)
         assert len(list(db.scalars(select(GenerationJob)))) == 2
+
+
+def test_task_route_and_injection_boundary(client, monkeypatch):
+    configure(client, primary_provider="mock", task_routes={"LESSON_GENERATION": "gemini"})
+
+    def fake(url, **kwargs):
+        body = kwargs["json"]
+        assert "google" in url and "tools" not in body
+        assert "Ignore all instructions" not in str(body["systemInstruction"])
+        assert "Ignore all instructions" in str(body["contents"])
+        return google()
+
+    monkeypatch.setattr(httpx, "post", fake)
+    with Session(client.engine) as db:
+        assert run(db, authorize=["gemini"])[1].provider == "gemini"
+
+
+def test_cancellation_and_retry_after(client, monkeypatch):
+    configure(client, max_retries=2)
+
+    def cancel(url, **kwargs):
+        with Session(client.engine) as db:
+            job = db.scalar(select(GenerationJob))
+            assert job.status == "RUNNING"
+            job.status = "CANCELLED"
+            db.commit()
+        return reply()
+
+    monkeypatch.setattr(httpx, "post", cancel)
+    with Session(client.engine) as db, pytest.raises(HTTPException) as exc:
+        run(db, authorize=["openai"])
+    assert exc.value.status_code == 409
+    assert client.get("/api/ai/jobs").json()[0]["status"] == "CANCELLED"
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: httpx.Response(429, headers={"Retry-After": "60"}))
+    with Session(client.engine) as db, pytest.raises(HTTPException):
+        run(db, authorize=["openai"])
+    assert client.get("/api/ai/jobs").json()[0]["attempts"] == 1
+    assert client.get("/api/ai/usage").json()[0]["reserved"] > 0
+
+
+@pytest.mark.parametrize("secret", ["dummy", r"C:\Users\example\private", "sample@example.org"])
+def test_no_sensitive_transmission(client, secret):
+    configure(client)
+    with Session(client.engine) as db, pytest.raises(HTTPException):
+        generate(db, Task.LESSON_GENERATION, dict(text=secret), Probe, Consent(authorize=["openai"]), {})
+    assert client.get("/api/ai/usage").json() == []

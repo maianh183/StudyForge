@@ -1,3 +1,4 @@
+import hashlib
 from collections import Counter
 from copy import deepcopy
 from typing import Annotated
@@ -8,7 +9,7 @@ from pydantic import Field, StringConstraints
 from sqlalchemy import select, delete, update
 from sqlalchemy.orm import Session
 
-from app.ai.context import blocks, chunks
+from app.ai.context import blocks, batches
 from app.ai.jobs import Consent, Strict, Task, generate, policy
 from app.db import get_db
 from app.models import Course, CourseSource, Document, Quiz
@@ -46,7 +47,7 @@ class Outline(Strict):
     def mock(data):
         chapters = []
         for section in data["sections"]:
-            title = section[0]["text"].lstrip("# ").strip()[:80] or "Study notes"
+            title = (section[0].get("section_heading") or section[0]["text"]).lstrip("# ").strip()[:80] or "Study notes"
             lessons = []
             for i in range(0, len(section), 30):
                 lessons.append(dict(title=title if not i else f"{title} · {i // 30 + 1}", sources=[b["id"] for b in section[i : i + 30]]))
@@ -58,7 +59,7 @@ class Edit(Strict):
     title: Title
     description: str = Field(max_length=2000)
     objectives: list[Title] = Field(max_length=20)
-    chapters: list[Chapter] | None = None
+    chapters: list[Chapter] | None = Field(default=None, max_length=200)
     approve: bool = False
     version: int
 
@@ -124,25 +125,39 @@ def propose(body: Create, db: Session = Depends(get_db)):
     ids = list(dict.fromkeys(body.documents))
     items = blocks(db, ids)
     cfg = policy(db)
-    sections = list(chunks(items, min(10000, cfg.context_limit - cfg.output_limit)))
+    groups = list(batches(items, min(cfg.context_limit - cfg.output_limit - 3200, cfg.output_limit * 4)))
+    if len(groups) > 16 or sum(map(len, groups)) > 200:
+        raise HTTPException(422, "Split this course into smaller sources before generation")
+    chapters = []
+    job_ids = []
+    providers = []
+    for i, sections in enumerate(groups):
+        by_id = {b["id"]: b["document"] for section in sections for b in section}
 
-    def validate(value):
-        if sources(value.chapters) != [b["id"] for b in items]:
-            raise ValueError("Structure must preserve source order")
-        by_id = {b["id"]: b["document"] for b in items}
-        if any(len({by_id[x] for x in sources([ch])}) != 1 for ch in value.chapters):
-            raise ValueError("Mixed documents")
+        def validate(value, allowed=by_id):
+            if sources(value.chapters) != list(allowed):
+                raise ValueError("Structure must preserve source order")
+            if any(len({allowed[x] for x in sources([ch])}) != 1 for ch in value.chapters):
+                raise ValueError("Mixed documents")
 
-    proposal, job = generate(
-        db,
-        Task.COURSE_STRUCTURE_GENERATION,
-        dict(title=body.title, objectives=body.objectives, description=body.description, sections=sections),
-        Outline,
-        body.options,
-        {"documents": ids},
-        validate,
-    )
-    previous = db.scalar(select(Course).where(Course.data["job"].as_string() == job.id))
+        proposal, job = generate(
+            db,
+            Task.COURSE_STRUCTURE_GENERATION,
+            dict(title=body.title, objectives=body.objectives, description=body.description, sections=sections),
+            Outline,
+            body.options,
+            {"documents": ids, "part": i + 1, "parts": len(groups)},
+            validate,
+        )
+        chapters.extend(proposal.model_dump()["chapters"])
+        job_ids.append(job.id)
+        providers.append(job.provider)
+    if len(chapters) > 200:
+        raise HTTPException(422, "Too many chapters. Split the course.")
+    if blocks(db, ids) != items:
+        raise HTTPException(409, "Sources changed during generation. Retry.")
+    proposal_id = hashlib.sha256("".join(job_ids).encode()).hexdigest()
+    previous = db.scalar(select(Course).where(Course.data["job"].as_string() == proposal_id))
     if previous:
         return detail(db, previous)
     overlaps = Counter(b["text"].strip().casefold() for b in items)
@@ -151,9 +166,10 @@ def propose(body: Create, db: Session = Depends(get_db)):
         documents=ids,
         description=body.description,
         objectives=body.objectives,
-        chapters=proposal.model_dump()["chapters"],
-        job=job.id,
-        provider=job.provider,
+        chapters=chapters,
+        job=proposal_id,
+        jobs=job_ids,
+        provider=", ".join(dict.fromkeys(providers)),
         overlap=[b["id"] for b in items if overlaps[b["text"].strip().casefold()] > 1],
         exercises=[],
         quizzes={},

@@ -33,8 +33,10 @@ app.include_router(ai_router)
 
 app.include_router(courses_router)
 
+
 @app.exception_handler(StaleDataError)
-async def stale_data(request,exc):
-    return JSONResponse({"detail":"Data changed. Reload and retry."},status_code=409)
+async def stale_data(request, exc):
+    return JSONResponse({"detail": "Data changed. Reload and retry."}, status_code=409)
+
 
 app.include_router(reviews_router)

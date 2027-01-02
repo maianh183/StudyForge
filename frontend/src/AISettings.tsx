@@ -17,8 +17,9 @@ export function Sharing({ value, onChange }: { value: Consent; onChange: (c: Con
         {value.authorize.length ? 'External usage authorized' : 'Local only'}
       </summary>
       <p>
-        External providers may bill you and receive selected source text, prompts or answers. Authorization applies
-        to actions here until you leave. Review limits in Settings.
+        Long outlines can use up to 16 requests before retries. External providers may bill you and receive
+        selected source text, prompts or answers. Authorization applies to actions here until you leave. Review
+        limits in Settings.
       </p>
       <label>
         Provider{' '}

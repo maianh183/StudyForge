@@ -172,7 +172,7 @@ export function Assessment({
           </label>
           <label>
             Review feedback
-            <textarea value={feedback} onChange={(e) => note(e.target.value)} />
+            <textarea aria-label="Review feedback" value={feedback} onChange={(e) => note(e.target.value)} />
           </label>
           <button
             className="primary"

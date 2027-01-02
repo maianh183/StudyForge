@@ -23,7 +23,7 @@ def blocks(db, ids, selection=None):
                 rows = [table.get("headers", []), *table.get("rows", [])]
                 width = max(map(len, rows))
                 rows.insert(1, ["---"] * width)
-                text = "\n".join("| " + " | ".join(str(v or "" if v is None else v).replace("|", r"\|").replace("\n", " ") for v in row) + " |" for row in rows)
+                text = "\n".join("| " + " | ".join(str("" if v is None else v).replace("|", r"\|").replace("\n", " ") for v in row) + " |" for row in rows)
             if text.strip():
                 result.append(dict(id=b.id, document=doc_id, kind=b.block_type, text=text))
             if len(result) > 3000:
@@ -49,11 +49,30 @@ def chunks(items, limit):
         weight = len(json.dumps(b, ensure_ascii=False).encode()) + 2
         if size + weight > limit and batch:
             yield batch
-            batch = [heading] if heading and heading not in batch[-1:] else []
-            size = sum(len(json.dumps(i).encode()) for i in batch)
+            batch = []
+            size = 0
+            if heading:
+                b = {**b, "section_heading": heading["text"][:200]}
+                weight = len(json.dumps(b, ensure_ascii=False).encode()) + 2
         if size + weight > limit:
             raise HTTPException(422, "A block exceeds the context budget. Select a smaller source.")
         batch.append(b)
         size += weight
     if batch:
         yield batch
+
+
+def batches(items, limit):
+    """Pack complete sections into bounded requests. Source IDs occur exactly once."""
+    current = []
+    size = 0
+    for section in chunks(items, limit):
+        weight = len(json.dumps(section, ensure_ascii=False).encode())
+        if current and size + weight > limit:
+            yield current
+            current = []
+            size = 0
+        current.append(section)
+        size += weight
+    if current:
+        yield current

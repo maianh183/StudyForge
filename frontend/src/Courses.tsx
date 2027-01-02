@@ -85,6 +85,9 @@ export default function Courses() {
     const report = (e: Error) => {
       if (active) warn(e.message)
     }
+    // A create response already contains the editable outline. Fetching it again
+    // could overwrite edits made while a slower GET is still in flight.
+    if (id && draft?.id === id) return
     if (id)
       request<Course>('/courses/' + id)
         .then((c) => {
@@ -106,7 +109,7 @@ export default function Courses() {
     return () => {
       active = false
     }
-  }, [id, search])
+  }, [id, search, draft?.id])
   const run: Action = async (label, fn) => {
     working(label)
     warn('')
@@ -169,7 +172,13 @@ export default function Courses() {
         </div>
       )}
       <fieldset disabled={!!busy} className="workspace">
-        <Sharing value={options} onChange={consent} />
+        <Sharing
+          value={options}
+          onChange={(next) => {
+            consent(next)
+            retryWith(undefined)
+          }}
+        />
         {!id ? (
           <>
             <details className="card">
