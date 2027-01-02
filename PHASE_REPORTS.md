@@ -767,3 +767,15 @@ The prompt renderer uses React text nodes, list elements, inline code, and fence
 **CONDITIONAL GO.** The focused acceptance corrections and verification pass. The remaining conditions are manual pull-request creation/review, explicit owner approval before merging into `main`, and scheduling full mathematical rendering before Phase 5 Course Learning. Phase 4 remains unauthorized.
 
 
+
+## Amendment — Phase 3 Owner Approval and Manual Merge — 2027-01-02
+
+**APPROVED and CLOSED.** The owner manually merged [PR #1](https://github.com/maianh183/StudyForge/pull/1) at `9fb19a1993b171a60e8947c968accf971af75b6f` with parents `d07a4db` and `0208872`. The clean local repository at `D:\Code\StudyForge` fast-forwarded to origin/main. The tree diff against the accepted second parent was empty. The earlier HTTP 403 no longer blocks closure.
+
+All checks below exited 0 on the merged tree, using isolated SQLite databases.
+
+- From root, `python -m pytest -q` passed 29 tests including migration preservation, with one Starlette multipart deprecation warning. `python -m ruff check backend/app backend/tests backend/alembic/versions` and `python -m compileall -q backend/app` passed.
+- From backend, `python -m alembic upgrade head` and `python -m alembic current` reached `0004_quiz_acceptance`. A Python FastAPI TestClient smoke run returned 200 for GET health, ai/providers, documents and quiz/definitions under /api.
+- From frontend, `npm run typecheck`, `npm run lint`, `npm test` (10 tests across four files) and `npm run build` passed.
+
+Phase 4 is authorized after this documentation commit synchronizes. PDF table verification precedes vocabulary extraction. No Phase 4 merge or Phase 5 work is authorized.

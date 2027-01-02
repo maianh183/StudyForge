@@ -71,3 +71,9 @@ PDF table reconstruction, OCR, scanned documents, and PPTX table/image relations
 
 ## Provider configuration
 Set `AI_PRIMARY_PROVIDER` to `mock`, `openai`, or `gemini`. Configure `AI_FALLBACK_PROVIDERS` as a comma-separated ordered list. Set `AI_ALLOW_PAID_FALLBACK=true` only when the user has explicitly authorized paid fallback. `OPENAI_API_KEY` and `GEMINI_API_KEY` remain on the backend.
+
+## Shared Quiz Engine
+
+Run migrations before starting the API. Open **Practice**, load the labeled synthetic set or select a quiz, choose practice for immediate feedback or assessment for delayed disclosure, answer and submit. The server stores snapshots, answers and results. Use `/docs` for the question bank, definitions and session endpoints including retrieval and retakes.
+
+The player supports single choice, exact-set multiple choice, true/false, short answer with alternatives, fill-in-the-blank and numerical questions with optional tolerance. Matching and ordering have backend contracts. Essay and code responses await manual review. No code runs. The local single-user app provides request-time deadlines, basic Markdown and provisional results. Full math rendering, a manual grading workflow and multi-user exam security are outside the current implementation.
