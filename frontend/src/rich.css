@@ -1,0 +1,9 @@
+.rich {min-width:0;overflow-wrap:anywhere;line-height:1.6;color:#273c33;letter-spacing:normal;font-size:1rem}
+.rich p {max-width:none;color:inherit;white-space:pre-wrap}
+.rich pre,.rich .katex-display {max-width:100%;overflow:auto;padding:12px;background:#f5f8f6}
+.rich table {display:block;overflow:auto;border-collapse:collapse}
+.rich th,.rich td {border:1px solid #cedcd3;padding:8px}
+.rich h1,.rich h2 {font-size:1.35rem;margin:15px 0}
+.rich .katex-error {color:#9a382e}
+.rich code {white-space:pre-wrap}
+.question-prompt .rich>p {font-size:1.25rem}

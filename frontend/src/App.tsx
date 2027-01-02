@@ -1,3 +1,4 @@
+import RichContent from './RichContent'
 import Vocabulary from './Vocabulary'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams, NavLink, Route, Routes, useLocation } from 'react-router-dom'
@@ -61,18 +62,6 @@ function QuestionInput({ question, onAnswer }: { question: QuizQuestion; onAnswe
   return <input aria-label="Your answer" className="quiz-input" value={String(value)} onChange={(event) => onAnswer(question.question_type === 'FILL_IN_THE_BLANK' ? event.target.value.split(',').map((item) => item.trim()) : question.question_type === 'NUMERICAL' ? Number(event.target.value) : event.target.value)} placeholder={question.question_type === 'FILL_IN_THE_BLANK' ? 'Enter answers separated by commas' : 'Your answer'} />
 }
 
-function SafeQuestionPrompt({ value }: { value: string }) {
-  const lines = value.split('\n')
-  let inCode = false
-  return <div className="question-prompt">{lines.map((line, lineIndex) => {
-    if (line.trim().startsWith('```')) { inCode = !inCode; return null }
-    if (inCode) return <pre key={lineIndex}><code>{line}</code></pre>
-    const list = line.match(/^\s*[-*]\s+(.*)$/)
-    const inline = line.split(/(`[^`]+`)/g).map((part, index) => part.startsWith('`') && part.endsWith('`') ? <code key={index}>{part.slice(1, -1)}</code> : part)
-    return list ? <li key={lineIndex}>{list[1]}</li> : <div key={lineIndex}>{inline}</div>
-  })}</div>
-}
-
 function answerLabel(question: QuizQuestion | undefined, value: unknown): string {
   if(value == null || value === '') return '—'
   if(Array.isArray(value)) return value.map(v=>answerLabel(question,v)).join(' / ')
@@ -133,10 +122,10 @@ function PracticePage() {
     <div className="v-actions">{back}<button className="secondary" disabled={busy} onClick={()=>void action(async()=>show((await retakeQuiz(session.id)).id))}>Retake</button></div>
     <div className="result-items">{result.items.map(item=>{
       const q=session.questions.find(row=>row.id===item.session_question_id)
-      return <article key={item.session_question_id}><strong>{item.status}</strong><h3>{q?.prompt}</h3>
+      return <article key={item.session_question_id}><strong>{item.status}</strong><RichContent text={q?.prompt??''}/>
         <p>Your answer · {answerLabel(q,item.answer)}</p>
         {item.correct_answer!=null&&<p>Accepted · {answerLabel(q,item.correct_answer)}</p>}
-        {item.source&&<details><summary>Source reference</summary>{JSON.stringify(item.source)}</details>}{item.explanation&&<small>{item.explanation}</small>}</article>
+        {item.source&&<details><summary>Source reference</summary>{JSON.stringify(item.source)}</details>}{item.explanation&&<RichContent text={item.explanation}/>}</article>
     })}</div></div></Page>
   if(session){
     const question=session.questions[index]
@@ -154,7 +143,7 @@ function PracticePage() {
       {problem}
       {expired?<><p>This quiz expired. Saved answers were preserved.</p><button className="primary" onClick={()=>void action(async()=>setResult(await getQuizResults(session.id)))}>View results</button></>:
       <div className="card quiz-card"><div className="quiz-type">{question.question_type.replace(/_/g,' ')}</div>
-      <SafeQuestionPrompt value={question.prompt}/>
+      <RichContent text={question.prompt}/>
       <fieldset style={{border:0,padding:0,minWidth:0}} disabled={busy||confirming}>
       <QuestionInput question={draft===undefined?question:{...question,answer:draft}} onAnswer={value=>{
         if(['TRUE_FALSE','SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(question.question_type))void action(()=>save(value))
@@ -164,7 +153,7 @@ function PracticePage() {
       </fieldset>
       {draft===undefined&&question.feedback_status&&<div role="status" className="quiz-feedback"><strong>{question.feedback_status}</strong>
       {question.feedback_correct_answer!=null&&<span>Accepted · {answerLabel(question,question.feedback_correct_answer)}</span>}
-      {question.feedback_explanation}</div>}
+      {question.feedback_explanation&&<RichContent text={question.feedback_explanation}/>}</div>}
       <div className="quiz-navigation"><button className="secondary" disabled={busy||!index} onClick={()=>void move(index-1)}>Previous</button>
       {index<session.questions.length-1?<button className="primary" disabled={busy} onClick={()=>void move(index+1)}>Next</button>:
       <button className="primary" disabled={busy||confirming} onClick={()=>void action(async()=>{if(draft!==undefined)await save(draft);setConfirming(true)})}>Submit quiz</button>}</div>

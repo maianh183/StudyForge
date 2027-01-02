@@ -14,9 +14,16 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
+    "highlight.js": "^11.13.0",
+    "katex": "^0.19.8",
     "react": "latest",
     "react-dom": "latest",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "latest",
+    "rehype-highlight": "^7.0.2",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
     "vite": "latest"
   },
   "devDependencies": {
@@ -30,8 +37,8 @@
     "eslint-plugin-react-hooks": "^7.1.0",
     "eslint-plugin-react-refresh": "^0.4.24",
     "jsdom": "^26.1.0",
-    "typescript-eslint": "^8.46.3",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.3",
     "vitest": "^3.2.4"
   }
 }
