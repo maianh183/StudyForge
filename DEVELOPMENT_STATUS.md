@@ -16,3 +16,5 @@ Implemented on `feat/phase-4-vocabulary-learning` from the synchronized closure 
 
 ## Phase 5
 Course Learning and Real AI Integration is authorized on `feat/phase-5-course-learning`. Live billable verification requires separate authorization. No merge or Phase 6 work is authorized.
+
+- **5A** 12 failures reproduced before fixes. All 36 focused regression, vocabulary and quiz tests now pass. Reverse prompts, Vocabulary component size, borderless and merged PDFs, OCR, synchronous document processing and spaced repetition remain deferred.

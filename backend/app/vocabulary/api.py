@@ -85,6 +85,10 @@ def detail(
 @router.put("/collections/{key}")
 def rename(key: str, data: Metadata, db: Database):
     item = store.collection(db, key)
+    for row in store.entries(db,key):
+        if any(not row.data[field] and item.data[field]!=getattr(data,field)
+               for field in ("source_language","meaning_language")):
+            row.revision += 1
     item.data = data.model_dump()
     store.retire(db, item)
     db.commit()

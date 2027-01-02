@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import AssessmentResult, Question, QuestionAssessmentResult, QuestionOption, Quiz, QuizQuestion, QuizSession, QuizSessionQuestion, UserAnswer
-from app.quiz.assessment import assess_question
+from app.quiz.assessment import assess_question, valid_answer
 from app.quiz.schemas import AssessmentItemResponse, AssessmentResultResponse, AnswerRequest, FeedbackPolicy, QuestionCreate, QuestionOptionInput, QuestionResponse, QuestionType, QuizCreate, QuizResponse, QuizSessionQuestionResponse, QuizSessionResponse, QuizMode, SessionState
 
 
@@ -150,11 +150,9 @@ class QuizService:
         row = db.get(QuizSessionQuestion, data.session_question_id)
         if not row or row.session_id != session.id:
             raise QuizServiceError("Session question not found")
-        if data.answer is not None:
-            if row.snapshot["question_type"] == "SHORT_ANSWER" and (not isinstance(data.answer, str) or len(data.answer) > 10000):
-                raise QuizServiceError("Expected a short text answer")
-            if row.snapshot["question_type"] == "SINGLE_CHOICE" and data.answer not in [o["id"] for o in row.snapshot["options"]]:
-                raise QuizServiceError("Invalid option")
+        snap = row.snapshot
+        if not valid_answer(snap["question_type"],snap["answer_spec"],data.answer,{o["id"] for o in snap["options"]}):
+            raise QuizServiceError("Invalid answer for this question")
         current = db.scalar(select(UserAnswer).where(UserAnswer.session_question_id == row.id))
         if current:
             current.answer = data.answer
