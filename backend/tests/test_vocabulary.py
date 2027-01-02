@@ -229,3 +229,70 @@ def test_incomplete_fallback_edit_retire_and_history(client):
     answer(client, active, 0, "がっこう")
     assert post(client, Q + "/sessions/" + active["id"] + "/submit")["correct_count"] == 1
     assert client.get(url + "/results").json() == result
+
+
+def test_mixed_configuration_group_and_unanswered(client):
+    path = manual(client, [("学校", ["がっこう"], ["Trường học"]), ("猫", ["ねこ"], ["mèo"])])
+    row = post(
+        client,
+        path + "/entries",
+        dict(word="犬", readings=["いぬ"], meanings=["chó"], tags=["pet"], group="lesson"),
+    )
+    assert client.get(path + "?tag=pet").json()["entries"][0]["id"] == row["id"]
+    config = dict(groups=["lesson"], format="mixed", count=2)
+    first = start(client, path, **config)
+    assert [q["question_type"] for q in first["questions"]] == ["SINGLE_CHOICE", "SHORT_ANSWER"]
+    answer(client, first, 1, "cho")
+    result = post(client, Q + "/sessions/" + first["id"] + "/submit")
+    assert result["incorrect_count"] == 1 and result["unanswered_count"] == 1
+    assert len(client.get(path + "/mastery").json()) == 1
+    assert client.post(path + "/quizzes", json={**config, "count": 5, "directions": DIRECTIONS}).status_code == 422
+
+
+def test_conservative_normalization_and_case(client):
+    path = manual(client, [("学校", ["がっこう"], ["Trường học", "School"])])
+    for response, expected in [("ガッコウ", False), ("がっこう", True), ("gakkou", False)]:
+        session = start(client, path, directions=["WORD_TO_READING"])
+        answer(client, session, 0, response)
+        assert post(client, Q + "/sessions/" + session["id"] + "/submit")["correct_count"] == int(expected)
+    session = start(client, path, directions=["WORD_TO_MEANING"], case_sensitive=True)
+    answer(client, session, 0, "school")
+    assert post(client, Q + "/sessions/" + session["id"] + "/submit")["incorrect_count"] == 1
+
+
+def test_generation_rollback(client, monkeypatch):
+    from sqlalchemy import select
+    from app.models import Question
+    from app.quiz.service import QuizService
+
+    path = manual(client, [("学校", ["がっこう"], ["Trường học"])])
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("injected failure")
+
+    monkeypatch.setattr(QuizService, "create_quiz", fail)
+    with pytest.raises(RuntimeError, match="injected"):
+        start(client, path)
+    with Session(client.engine) as db:
+        assert db.scalar(select(Question)) is None
+
+
+def test_language_compatibility_and_historical_provenance(client):
+    path = import_table(client, "pdf")
+    rows = client.get(path).json()["entries"]
+    post(
+        client,
+        path + "/entries",
+        dict(word="school", meanings=["escuela"], source_language="English", meaning_language="Spanish"),
+    )
+    config = dict(entry_ids=[rows[0]["id"]], format="choice", directions=["WORD_TO_MEANING"])
+    session = start(client, path, **config)
+    q = session["questions"][0]
+    assert {o["label"] for o in q["options"]} == {"Trường học", "Cat"}
+    assert "source" not in q
+    answer(client, session, 0, next(o["id"] for o in q["options"] if o["label"] == "Cat"))
+    assert client.delete(path).is_success
+    result = post(client, Q + "/sessions/" + session["id"] + "/submit")
+    assert result["items"][0]["source"]["reference"]["page_number"] == 1
+    assert result["items"][0]["source"]["row"] == 2
+    assert result["incorrect_count"] == 1

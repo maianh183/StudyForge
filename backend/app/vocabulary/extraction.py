@@ -104,6 +104,8 @@ def preview(db, mapping: Mapping):
         raise HTTPException(422, "Use distinct columns within the table")
     extra = [i + 1 for i in range(table["width"]) if i not in columns.values()]
     warnings = [f"Unmapped columns {extra}. Original cells are retained."] if extra else []
+    if header:
+        warnings.append(f"Rows 1 through {header + 1} are excluded by the header selection.")
     candidates = []
     for i, row in enumerate(rows):
         if header is not None and i <= header:

@@ -16,7 +16,7 @@ class Assessment:
     explanation: str | None
 
 
-def _normalize(value: Any, *, case_sensitive: bool = False, collapse_whitespace: bool = True, form: str = "NFKC") -> str:
+def normalize_text(value: Any, *, case_sensitive: bool = False, collapse_whitespace: bool = True, form: str = "NFKC") -> str:
     text = unicodedata.normalize(form, str(value))
     if collapse_whitespace:
         text = " ".join(text.split())
@@ -41,11 +41,11 @@ def assess_question(question_type: QuestionType | str, answer_spec: dict[str, An
         case_sensitive = bool(answer_spec.get("case_sensitive", False))
         collapse = bool(answer_spec.get("normalize_whitespace", True))
         form = answer_spec.get("unicode_form", "NFKC")
-        expected = {_normalize(item, case_sensitive=case_sensitive, collapse_whitespace=collapse, form=form) for item in answer_spec["accepted_answers"]}
-        correct = _normalize(answer, case_sensitive=case_sensitive, collapse_whitespace=collapse, form=form) in expected
+        expected = {normalize_text(item, case_sensitive=case_sensitive, collapse_whitespace=collapse, form=form) for item in answer_spec["accepted_answers"]}
+        correct = normalize_text(answer, case_sensitive=case_sensitive, collapse_whitespace=collapse, form=form) in expected
     elif qtype == QuestionType.FILL_IN_THE_BLANK:
         if isinstance(answer, list) and len(answer) == len(answer_spec["blanks"]):
-            correct = all(_normalize(given) in {_normalize(item) for item in blank["accepted_answers"]} for given, blank in zip(answer, answer_spec["blanks"]))
+            correct = all(normalize_text(given) in {normalize_text(item) for item in blank["accepted_answers"]} for given, blank in zip(answer, answer_spec["blanks"]))
     elif qtype == QuestionType.NUMERICAL:
         try:
             candidate = float(answer)

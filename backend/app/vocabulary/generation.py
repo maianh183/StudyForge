@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models import Quiz, VocabularyQuestionLink as Link, VocabularyQuiz
-from app.quiz.assessment import _normalize
+from app.quiz.assessment import normalize_text
 from app.quiz.schemas import QuestionCreate, QuizCreate
 from app.quiz.service import QuizService
 from app.vocabulary.collections import entries
@@ -32,7 +32,13 @@ def values(entry, field):
 
 
 def key(text):
-    return _normalize(text, form="NFC")
+    return normalize_text(text, form="NFC")
+
+
+def languages(collection, entry, direction):
+    source = entry.data["source_language"] or collection.data["source_language"]
+    meaning = entry.data["meaning_language"] or collection.data["meaning_language"]
+    return key(source), key(meaning) if "MEANING" in direction else ""
 
 
 def plan(collection, rows, config, progress):
@@ -45,13 +51,14 @@ def plan(collection, rows, config, progress):
         source, target, label = FIELDS[direction]
         # Build the equivalence index before filtering, including every alternate prompt.
         valid = defaultdict(dict)
-        pool = {}
+        pools = defaultdict(dict)
         for entry in rows:
+            pair = languages(collection, entry, direction)
             answers = values(entry, target)
             for answer in answers:
-                pool.setdefault(key(answer), answer)
+                pools[pair].setdefault(key(answer), answer)
             for prompt in values(entry, source):
-                valid[key(prompt)].update(dict.fromkeys(answers))
+                valid[pair, key(prompt)].update(dict.fromkeys(answers))
         for entry in rows:
             if (selected and entry.id not in selected) or (
                 config.groups and entry.data["group"] not in config.groups
@@ -65,9 +72,15 @@ def plan(collection, rows, config, progress):
                 warnings.append(f"{note} skipped (missing value)")
                 continue
             prompt = prompts[0]
-            accepted = list(valid[key(prompt)])
+            pair = languages(collection, entry, direction)
+            accepted = list(valid[pair, key(prompt)])
+            pool = pools[pair]
             context = dict(
-                collection_id=collection.id, entry_id=entry.id, revision=entry.revision, direction=direction
+                collection_id=collection.id,
+                entry_id=entry.id,
+                revision=entry.revision,
+                direction=direction,
+                source={k: v for k, v in (entry.source or {}).items() if k != "original"} or None,
             )
             base = dict(
                 origin="TEMPLATE_GENERATED",
@@ -75,6 +88,12 @@ def plan(collection, rows, config, progress):
                 learning_context=context,
                 source_reference_id=(entry.source or {}).get("table_id"),
             )
+            if len(pools) > 1:
+                base["prompt"] += (
+                    " ("
+                    + " / ".join(lang or "unspecified" for lang in pair if lang or "MEANING" in direction)
+                    + ")"
+                )
             choice = config.format == "choice" or (config.format == "mixed" and len(output) % 2 == 0)
             if choice:
                 excluded = set(map(key, accepted))

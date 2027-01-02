@@ -170,6 +170,7 @@ class QuizSessionResponse(BaseModel):
 
 
 class AssessmentItemResponse(BaseModel):
+    source: dict[str, Any] | None = None
     session_question_id: str
     status: AssessmentStatus
     earned_points: float

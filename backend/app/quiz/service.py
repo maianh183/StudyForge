@@ -196,8 +196,23 @@ class QuizService:
         return self.result_response(db, session, summary)
 
     def result_response(self, db: Session, session: QuizSession, summary: AssessmentResult) -> AssessmentResultResponse:
-        items = db.scalars(select(QuestionAssessmentResult).where(QuestionAssessmentResult.assessment_result_id == summary.id)).all()
-        return AssessmentResultResponse(session_id=session.id, earned_points=summary.earned_points, max_points=summary.max_points, percentage=summary.percentage, correct_count=summary.correct_count, incorrect_count=summary.incorrect_count, unanswered_count=summary.unanswered_count, pending_count=summary.pending_count, is_final=summary.is_final, score_status="FINAL" if summary.is_final else "PENDING_REVIEW", items=[AssessmentItemResponse(session_question_id=item.session_question_id, status=item.status, earned_points=item.earned_points, max_points=item.max_points, answer=item.answer, correct_answer=item.correct_answer, explanation=item.explanation) for item in items])
+        rows = db.execute(
+            select(QuestionAssessmentResult, QuizSessionQuestion.snapshot)
+            .join(QuizSessionQuestion, QuizSessionQuestion.id == QuestionAssessmentResult.session_question_id)
+            .where(QuestionAssessmentResult.assessment_result_id == summary.id)
+            .order_by(QuizSessionQuestion.position)
+        )
+        items = [
+            AssessmentItemResponse(
+                session_question_id=item.session_question_id, status=item.status,
+                earned_points=item.earned_points, max_points=item.max_points,
+                answer=item.answer, correct_answer=item.correct_answer, explanation=item.explanation,
+                source=(snapshot.get("learning_context") or {}).get("source")
+                if isinstance((snapshot.get("learning_context") or {}).get("source"),dict) else None,
+            )
+            for item, snapshot in rows
+        ]
+        return AssessmentResultResponse(session_id=session.id, earned_points=summary.earned_points, max_points=summary.max_points, percentage=summary.percentage, correct_count=summary.correct_count, incorrect_count=summary.incorrect_count, unanswered_count=summary.unanswered_count, pending_count=summary.pending_count, is_final=summary.is_final, score_status="FINAL" if summary.is_final else "PENDING_REVIEW", items=items)
 
     def results(self, db: Session, session_id: str) -> AssessmentResultResponse:
         session = db.get(QuizSession, session_id)

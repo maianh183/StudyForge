@@ -136,7 +136,7 @@ function PracticePage() {
       return <article key={item.session_question_id}><strong>{item.status}</strong><h3>{q?.prompt}</h3>
         <p>Your answer · {answerLabel(q,item.answer)}</p>
         {item.correct_answer!=null&&<p>Accepted · {answerLabel(q,item.correct_answer)}</p>}
-        {item.explanation&&<small>{item.explanation}</small>}</article>
+        {item.source&&<details><summary>Source reference</summary>{JSON.stringify(item.source)}</details>}{item.explanation&&<small>{item.explanation}</small>}</article>
     })}</div></div></Page>
   if(session){
     const question=session.questions[index]
