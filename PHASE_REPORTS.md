@@ -677,5 +677,6 @@ Valid question banks and quiz definitions can be created. Users can start quizze
 - Frontend commit: `bc14819` (`feat: connect shared quiz engine practice UI`).
 - Reporting commit: `23ee4d0` (`docs: report Phase 3 quiz engine milestone`).
 - Final frontend contract correction: `fd735e4` (`fix: type quiz feedback response fields`).
-- The final local and remote feature branch commit is `fd735e4` and the working tree is clean.
+- The final implementation commit is `fd735e4`; this reporting amendment is commit `442e70b`. The working tree is clean.
 - Remote root verification shows `.env.example`, `.gitignore`, `AGENTS.md`, `DEVELOPMENT_STATUS.md`, `PHASE_REPORTS.md`, `PROJECT_CORE.md`, `README.md`, `backend/`, `frontend/`, and `pyproject.toml` directly at the repository root.
+
