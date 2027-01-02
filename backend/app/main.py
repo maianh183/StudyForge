@@ -1,3 +1,4 @@
+from app.quiz.reviews import router as reviews_router
 from app.courses import exercises  # noqa: F401
 from app.courses import lessons  # noqa: F401
 from app.courses.api import router as courses_router
@@ -35,3 +36,5 @@ app.include_router(courses_router)
 @app.exception_handler(StaleDataError)
 async def stale_data(request,exc):
     return JSONResponse({"detail":"Data changed. Reload and retry."},status_code=409)
+
+app.include_router(reviews_router)

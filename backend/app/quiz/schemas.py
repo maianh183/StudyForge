@@ -47,6 +47,7 @@ class SessionState(StrEnum):
 
 
 class AssessmentStatus(StrEnum):
+    PARTIAL = "PARTIAL"
     CORRECT = "CORRECT"
     INCORRECT = "INCORRECT"
     UNANSWERED = "UNANSWERED"

@@ -1,3 +1,4 @@
+import {Assessment,Pending} from './Assessment'
 import Courses from './Courses'
 import AISettings from './AISettings'
 import RichContent from './RichContent'
@@ -116,18 +117,19 @@ function PracticePage() {
   const begin=(quiz:Quiz)=>action(async()=>show((await startQuiz(quiz.id,quiz.feedback_policy==='IMMEDIATE'?mode:'ASSESSMENT')).id))
   const back=course?<Link to={'/courses?id='+encodeURIComponent(course)}>Back to course</Link>:collection?<Link to={'/vocabulary?collection='+encodeURIComponent(collection)}>Back to vocabulary</Link>:<button className="secondary" onClick={()=>setParams({})}>Back to quiz library</button>
   const problem=error&&<div role="alert" className="error-banner">{error}</div>
-  if(result && session)return <Page title="Practice result" eyebrow="Deterministic assessment">
+  if(result && session)return <Page title="Practice result" eyebrow="Assessment">
     {problem}<div className="card result-card">
     <div className="result-score">{!result.is_final?'Pending review':result.percentage==null?'Unscored':result.percentage.toFixed(0)+'%'}</div>
     <p>{!result.is_final?'Provisional · ':''}{result.earned_points} / {result.max_points} points</p>
-    <div className="result-stats"><span>Correct <strong>{result.correct_count}</strong></span><span>Incorrect <strong>{result.incorrect_count}</strong></span><span>Unanswered <strong>{result.unanswered_count}</strong></span><span>Pending <strong>{result.pending_count}</strong></span></div>
+    <div className="result-stats"><span>Correct <strong>{result.correct_count}</strong></span><span>Incorrect <strong>{result.incorrect_count}</strong></span><span>Unanswered <strong>{result.unanswered_count}</strong></span>{result.items.some(i=>i.status==='PARTIAL')&&<span>Partial <strong>{result.items.filter(i=>i.status==='PARTIAL').length}</strong></span>}<span>Pending <strong>{result.pending_count}</strong></span></div>
     <div className="v-actions">{back}<button className="secondary" disabled={busy} onClick={()=>void action(async()=>show((await retakeQuiz(session.id)).id))}>Retake</button></div>
     <div className="result-items">{result.items.map(item=>{
       const q=session.questions.find(row=>row.id===item.session_question_id)
       return <article key={item.session_question_id}><strong>{item.status}</strong><RichContent text={q?.prompt??''}/>
         <p>Your answer · {answerLabel(q,item.answer)}</p>
         {item.correct_answer!=null&&<p>Accepted · {answerLabel(q,item.correct_answer)}</p>}
-        {item.source&&<details><summary>Source reference</summary>{JSON.stringify(item.source)}</details>}{item.explanation&&<RichContent text={item.explanation}/>}</article>
+        {item.source&&<details><summary>Source reference</summary>{JSON.stringify(item.source)}</details>}{item.explanation&&<RichContent text={item.explanation}/>}
+        {q&&['ESSAY','CODE_WRITING','CODE_ANALYSIS'].includes(q.question_type)&&item.status!=='UNANSWERED'&&<Assessment id={q.id} max={q.max_points} pending={item.status==='PENDING'} refresh={async()=>setResult(await getQuizResults(session.id))}/>}</article>
     })}</div></div></Page>
   if(session){
     const question=session.questions[index]
@@ -171,5 +173,5 @@ function PracticePage() {
 
 export default function App() {
   const location = useLocation()
-  return <div className="app"><aside className="sidebar"><div className="brand"><div className="logo">S</div><div><strong>StudyForge</strong><small>Learn from your material</small></div></div><nav>{navigation.map(([path, label, icon]) => <NavLink key={path} to={path} className={({ isActive }) => isActive ? 'active' : ''}><span>{icon}</span>{label}</NavLink>)}</nav><div className="sidebar-foot"><span className="status-dot" />Local workspace<div className="version">Foundation · v0.1</div></div></aside><div className="content"><header><span className="mobile-title">{navigation.find(([path]) => path === location.pathname)?.[1] ?? 'StudyForge'}</span><span className="header-note">Document-first learning</span><button className="avatar" aria-label="Profile">L</button></header><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<Settings />} /><Route path="/documents" element={<DocumentsPage />} /><Route path="/courses" element={<Courses />} /><Route path="/vocabulary" element={<Vocabulary />} /><Route path="/practice" element={<PracticePage />} /><Route path="/review" element={<Placeholder title="Review" eyebrow="Targeted learning" text="Incorrect answers and weak areas will be collected here." action="View review queue" />} /><Route path="/statistics" element={<Placeholder title="Statistics" eyebrow="Learning progress" text="Your meaningful progress will appear after your first session." action="Start learning" />} /></Routes></div></div>
+  return <div className="app"><aside className="sidebar"><div className="brand"><div className="logo">S</div><div><strong>StudyForge</strong><small>Learn from your material</small></div></div><nav>{navigation.map(([path, label, icon]) => <NavLink key={path} to={path} className={({ isActive }) => isActive ? 'active' : ''}><span>{icon}</span>{label}</NavLink>)}</nav><div className="sidebar-foot"><span className="status-dot" />Local workspace<div className="version">Foundation · v0.1</div></div></aside><div className="content"><header><span className="mobile-title">{navigation.find(([path]) => path === location.pathname)?.[1] ?? 'StudyForge'}</span><span className="header-note">Document-first learning</span><button className="avatar" aria-label="Profile">L</button></header><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<Settings />} /><Route path="/documents" element={<DocumentsPage />} /><Route path="/courses" element={<Courses />} /><Route path="/vocabulary" element={<Vocabulary />} /><Route path="/practice" element={<PracticePage />} /><Route path="/review" element={<Pending />} /><Route path="/statistics" element={<Placeholder title="Statistics" eyebrow="Learning progress" text="Your meaningful progress will appear after your first session." action="Start learning" />} /></Routes></div></div>
 }

@@ -250,3 +250,10 @@ class CourseSource(Base):
     __tablename__="course_sources"
     course_id:Mapped[str]=mapped_column(ForeignKey("courses.id"),primary_key=True)
     document_id:Mapped[str]=mapped_column(ForeignKey("documents.id"),primary_key=True)
+
+class GradeRevision(Base):
+    __tablename__="grade_revisions"
+    id:Mapped[int]=mapped_column(primary_key=True)
+    outcome:Mapped[str]=mapped_column(ForeignKey("question_assessment_results.id"))
+    data:Mapped[dict]=mapped_column(JSON)
+    created_at:Mapped[datetime]=mapped_column(default=lambda:datetime.now(timezone.utc))

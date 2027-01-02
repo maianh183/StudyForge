@@ -28,3 +28,5 @@ Course Learning and Real AI Integration is authorized on `feat/phase-5-course-le
 - **5E** Individual and selected chapter drafts, source-linked reader, completion and preserved edits. Four course tests and two renderer tests passed with lint and type checks.
 
 - **5F** Two exercise producers, answer provenance, approval, filtered chapter and final quizzes. All 28 focused course, vocabulary and quiz checks and 2 player tests passed with lint and type checks.
+
+- **5G** Pending review queue, human decisions, grade revisions, aggregate recalculation and bounded suggestions. Six grading and migration tests and three review/player checks passed. Mock demonstrates reference word coverage only.
