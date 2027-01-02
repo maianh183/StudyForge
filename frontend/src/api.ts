@@ -66,3 +66,56 @@ export async function deleteDocument(id: string): Promise<void> {
   const response = await fetch(`${API_BASE}/documents/${id}`, { method: 'DELETE' })
   await ensureOk(response, 'Document deletion failed')
 }
+
+export type Quiz = { id: string; title: string; description?: string | null; question_count: number; randomize_questions: boolean; randomize_options: boolean; time_limit_seconds?: number | null; feedback_policy: 'IMMEDIATE' | 'AFTER_SUBMISSION'; created_at: string }
+export type QuizQuestion = { id: string; position: number; question_id: string; question_type: string; prompt: string; options: Array<{ id: string; label: string }>; answer?: unknown; max_points: number; feedback_status?: string | null; feedback_explanation?: string | null }
+export type QuizSession = { id: string; quiz_id: string; mode: 'PRACTICE' | 'ASSESSMENT'; state: string; feedback_policy: string; questions: QuizQuestion[]; started_at: string; deadline_at?: string | null; remaining_seconds?: number | null; submitted_at?: string | null }
+export type QuizResult = { session_id: string; earned_points: number; max_points: number; percentage?: number | null; correct_count: number; incorrect_count: number; unanswered_count: number; pending_count: number; is_final: boolean; score_status: string; items: Array<{ session_question_id: string; status: string; earned_points: number; max_points: number; answer?: unknown; correct_answer?: unknown; explanation?: string | null }> }
+
+export async function listQuizzes(): Promise<Quiz[]> {
+  const response = await fetch(`${API_BASE}/quiz/definitions`)
+  await ensureOk(response, 'Quizzes are unavailable')
+  return response.json()
+}
+
+export async function createSyntheticQuiz(): Promise<Quiz> {
+  const response = await fetch(`${API_BASE}/quiz/synthetic`, { method: 'POST' })
+  await ensureOk(response, 'Synthetic quiz creation failed')
+  return response.json()
+}
+
+export async function startQuiz(quizId: string, mode: 'PRACTICE' | 'ASSESSMENT' = 'PRACTICE'): Promise<QuizSession> {
+  const response = await fetch(`${API_BASE}/quiz/definitions/${quizId}/sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }) })
+  await ensureOk(response, 'Quiz could not be started')
+  return response.json()
+}
+
+export async function getQuizSession(id: string): Promise<QuizSession> {
+  const response = await fetch(`${API_BASE}/quiz/sessions/${id}`)
+  await ensureOk(response, 'Quiz session is unavailable')
+  return response.json()
+}
+
+export async function answerQuiz(sessionId: string, sessionQuestionId: string, answer: unknown): Promise<QuizSession> {
+  const response = await fetch(`${API_BASE}/quiz/sessions/${sessionId}/answers`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_question_id: sessionQuestionId, answer }) })
+  await ensureOk(response, 'Answer could not be saved')
+  return response.json()
+}
+
+export async function submitQuiz(sessionId: string): Promise<QuizResult> {
+  const response = await fetch(`${API_BASE}/quiz/sessions/${sessionId}/submit`, { method: 'POST' })
+  await ensureOk(response, 'Quiz submission failed')
+  return response.json()
+}
+
+export async function getQuizResults(sessionId: string): Promise<QuizResult> {
+  const response = await fetch(`${API_BASE}/quiz/sessions/${sessionId}/results`)
+  await ensureOk(response, 'Results are unavailable')
+  return response.json()
+}
+
+export async function retakeQuiz(sessionId: string): Promise<QuizSession> {
+  const response = await fetch(`${API_BASE}/quiz/sessions/${sessionId}/retake`, { method: 'POST' })
+  await ensureOk(response, 'Quiz retake failed')
+  return response.json()
+}

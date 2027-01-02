@@ -10,6 +10,8 @@ from app.db import get_db
 from app.documents.schemas import DocumentContentResponse, DocumentResponse, DocumentUploadResponse, PasteTextRequest, RenameDocumentRequest
 from app.documents.service import DocumentService, DocumentValidationError
 from app.models import Document
+from app.quiz.schemas import AnswerRequest, AssessmentResultResponse, QuestionCreate, QuestionResponse, QuizCreate, QuizResponse, QuizSessionResponse, StartSessionRequest
+from app.quiz.service import QuizService, QuizServiceError
 
 router = APIRouter(prefix="/api")
 
@@ -115,3 +117,98 @@ def retry_document(document_id: str, db: Session = Depends(get_db), service: Doc
 def delete_document(document_id: str, db: Session = Depends(get_db), service: DocumentService = Depends(document_service)) -> None:
     document = get_document(document_id, db)
     service.delete(db, document)
+
+
+def quiz_service() -> QuizService:
+    return QuizService()
+
+
+def quiz_error(exc: QuizServiceError) -> HTTPException:
+    return HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/quiz/questions", response_model=QuestionResponse)
+def create_question(request: QuestionCreate, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> QuestionResponse:
+    try:
+        return service.create_question(db, request)
+    except QuizServiceError as exc:
+        raise quiz_error(exc) from exc
+
+
+@router.get("/quiz/questions", response_model=list[QuestionResponse])
+def list_questions(limit: int = Query(default=100, ge=1, le=500), db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> list[QuestionResponse]:
+    return service.list_questions(db, limit)
+
+
+@router.get("/quiz/questions/{question_id}", response_model=QuestionResponse)
+def get_question(question_id: str, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> QuestionResponse:
+    question = db.get(__import__("app.models", fromlist=["Question"]).Question, question_id)
+    if not question:
+        raise HTTPException(status_code=404, detail="Question not found")
+    return service.question_response(question, db)
+
+
+@router.post("/quiz/definitions", response_model=QuizResponse)
+def create_quiz_definition(request: QuizCreate, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> QuizResponse:
+    try:
+        return service.create_quiz(db, request)
+    except QuizServiceError as exc:
+        raise quiz_error(exc) from exc
+
+
+@router.get("/quiz/definitions", response_model=list[QuizResponse])
+def list_quiz_definitions(db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> list[QuizResponse]:
+    return service.list_quizzes(db)
+
+
+@router.post("/quiz/synthetic", response_model=QuizResponse)
+def create_synthetic_quiz(db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> QuizResponse:
+    return service.seed_synthetic(db)
+
+
+@router.post("/quiz/definitions/{quiz_id}/sessions", response_model=QuizSessionResponse)
+def start_quiz_session(quiz_id: str, request: StartSessionRequest, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> QuizSessionResponse:
+    try:
+        return service.start_session(db, quiz_id, request.mode)
+    except QuizServiceError as exc:
+        raise quiz_error(exc) from exc
+
+
+@router.get("/quiz/sessions/{session_id}", response_model=QuizSessionResponse)
+def get_quiz_session(session_id: str, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> QuizSessionResponse:
+    try:
+        return service.get_session(db, session_id)
+    except QuizServiceError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/quiz/sessions/{session_id}/answers", response_model=QuizSessionResponse)
+def save_quiz_answer(session_id: str, request: AnswerRequest, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> QuizSessionResponse:
+    try:
+        return service.save_answer(db, session_id, request)
+    except QuizServiceError as exc:
+        raise quiz_error(exc) from exc
+
+
+@router.post("/quiz/sessions/{session_id}/submit", response_model=AssessmentResultResponse)
+def submit_quiz_session(session_id: str, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> AssessmentResultResponse:
+    try:
+        return service.submit(db, session_id)
+    except QuizServiceError as exc:
+        raise quiz_error(exc) from exc
+
+
+@router.get("/quiz/sessions/{session_id}/results", response_model=AssessmentResultResponse)
+def get_quiz_results(session_id: str, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> AssessmentResultResponse:
+    try:
+        return service.results(db, session_id)
+    except QuizServiceError as exc:
+        raise quiz_error(exc) from exc
+
+
+@router.post("/quiz/sessions/{session_id}/retake", response_model=QuizSessionResponse)
+def retake_quiz(session_id: str, db: Session = Depends(get_db), service: QuizService = Depends(quiz_service)) -> QuizSessionResponse:
+    try:
+        return service.retake(db, session_id)
+    except QuizServiceError as exc:
+        raise quiz_error(exc) from exc

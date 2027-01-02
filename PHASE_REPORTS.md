@@ -580,3 +580,190 @@ Existing commit history remains available through the corrective commit’s pare
 - Phase 3 is authorized on branch `feat/phase-3-quiz-engine`.
 - Review status: APPROVED
 - Approval status: GO
+
+## Phase 3 Report — Shared Quiz Engine — 2027-01-02
+
+### 1. Phase decision and scope
+
+Phase 3 was authorized after the Phase 2 Git milestone review. This implementation uses the approved modular-monolith architecture and remains independent of document parsing, AI providers, course generation, and vocabulary extraction. No real AI calls, AI grading, code execution, authentication, OCR, PDF parser enhancement, or Phase 4 producer was introduced.
+
+### 2. Requirements traceability
+
+- Added a reusable Question Bank with stable identifiers, validated type-specific answer specifications, options, origins, explanations, points, tags, source references, learning context, and timestamps.
+- Added Quiz definitions with fixed or randomized question and option ordering, practice or assessment modes, feedback policy, scoring policy storage, and optional time limits.
+- Added persistent sessions with `CREATED`, `IN_PROGRESS`, `SUBMITTED`, `COMPLETED`, `ABANDONED`, and `EXPIRED` contracts. The active implementation uses `IN_PROGRESS` and `COMPLETED` transitions and rejects post-submission edits.
+- Added session snapshots containing question content, stable option identifiers, answer specifications, points, origin, and source references. Historical sessions do not depend on later Question Bank edits.
+- Added REST endpoints for question creation/listing/retrieval, quiz definitions, synthetic seed data, session start/retrieval, answer persistence, submission, results, and retake.
+- Replaced the Practice placeholder with a quiz library and player that supports navigation, saved answers, progress indicators, practice feedback, assessment submission, results, and recovery through persisted sessions.
+
+### 3. Supported question types
+
+Mandatory support is implemented for `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, `SHORT_ANSWER`, `FILL_IN_THE_BLANK`, and `NUMERICAL`. `MATCHING` and `ORDERING` have deterministic contracts. `ESSAY`, `CODE_WRITING`, and `CODE_ANALYSIS` are explicitly represented as manual-review pending types. No unsupported type receives an automatic score.
+
+### 4. Validation and rendering
+
+Question creation rejects malformed definitions, duplicate option identifiers, invalid option references, duplicate multiple-choice answer identifiers, invalid fill-blank definitions, non-finite numerical values, and negative or non-finite tolerance. Plain text, Markdown-like text, code-like text, Unicode Vietnamese and Japanese content, and mathematical notation remain inert text in the renderer. Embedded HTML and scripts are not executed.
+
+### 5. Assessment rules
+
+- Single choice uses the stable option identifier.
+- Multiple choice uses exact order-independent set comparison.
+- True/false requires a boolean.
+- Short answer uses Unicode NFKC normalization, configurable case sensitivity, accepted alternatives, and configurable whitespace normalization. Fuzzy matching is not enabled.
+- Fill-in-the-blank validates every blank against its accepted alternatives.
+- Numerical grading accepts finite numeric input and an explicitly configured tolerance without expression evaluation.
+- Matching and ordering use deterministic equality contracts.
+- Essay and code types return `PENDING` with zero automatic points.
+
+### 6. Scoring and feedback
+
+Results persist earned points, maximum points, percentage, correct, incorrect, unanswered, pending counts, and per-question outcomes. Division by zero yields a null percentage. Practice sessions use immediate feedback after an answer is saved. Assessment sessions do not expose answer keys, correctness indicators, or explanations through learner session responses before submission. Completed results disclose the assessment outcomes. Submission is idempotent and finalized answers cannot be changed.
+
+### 7. Database migration
+
+Added Alembic revision `0003_quiz` with tables for questions, options, quizzes, quiz questions, sessions, session questions, user answers, assessment results, and question assessment results. The migration remains compatible with the existing migration test that creates ORM tables before upgrade. Existing document and generation-job tables remain preserved.
+
+### 8. Verification commands and actual results
+
+- `pytest -q` — exit 0, **21 passed**, 1 framework warning.
+- `python -m compileall -q backend/app` — exit 0.
+- `ruff check backend/app backend/tests` — exit 0.
+- `alembic upgrade head` from `backend` — exit 0, head `0003_quiz`.
+- `npm run typecheck` — exit 0.
+- `npm run lint` — exit 0.
+- `npm test -- --run` — exit 0, **4 test files and 9 tests passed**.
+- `npm run build` — exit 0.
+
+### 9. Git milestone
+
+- Branch: `feat/phase-3-quiz-engine`.
+- Base: Phase 2 approved commit `d07a4dbf3eb0c15ccf56921d3e3443c24561682b`.
+- The corrective implementation is being committed incrementally on this feature branch and will be pushed without force-push or history rewriting.
+
+### 10. Security and data integrity
+
+The learner-facing session response excludes answer specifications and explanations before authorized disclosure. Stable option IDs are retained through option randomization. Session snapshots protect historical results from Question Bank edits. No API keys, credentials, private documents, local databases, uploaded documents, virtual environments, generated dependencies, or unrelated sibling project files are tracked. Reachable Git history remains clean from the Phase 2 review scan.
+
+### 11. Technical debt
+
+Synchronous processing, limited pagination metadata, no streamed upload progress, no advanced OCR, limited PPTX table extraction, and missing accessibility-specific lint rules remain accepted. PDF table extraction remains an important requirement for Vocabulary Learning and is scheduled for improvement and verification before Phase 4. It was intentionally not implemented during Phase 3.
+
+### 12. Risks
+
+The quiz engine currently has no authentication or multi-user ownership boundary, consistent with the approved scope restriction. Time-limit expiration is represented in the lifecycle contract but does not yet run as a background enforcement process. Manual-review outcomes require a future review workflow. These are documented limitations rather than hidden scoring behavior.
+
+### 13. Scope deviations
+
+No course-specific, vocabulary-specific, AI-provider-specific, AI grading, code execution, spaced repetition, advanced analytics, or Phase 4 work was implemented. The Practice UI uses synthetic content only and labels it as synthetic.
+
+### 14. Acceptance criteria
+
+Valid question banks and quiz definitions can be created. Users can start quizzes through the frontend. All mandatory question types have contracts and deterministic validators. Answers persist, sessions resume through REST retrieval, randomized snapshots are stable within a session, historical results are isolated from question edits, answer keys are protected before disclosure, results and retake endpoints exist, existing document processing remains operational, migrations and all configured tests/type-check/lint/build commands pass.
+
+### 15. Recommendation
+
+**GO for Phase 3 implementation review.** The shared engine is implemented and verified on the feature branch. **Do not begin Phase 4** until the project owner reviews this report and explicitly authorizes it.
+
+### 16. Decisions requested from the project owner
+
+1. Review and approve the `feat/phase-3-quiz-engine` branch and its pull request if created.
+2. Confirm whether the accepted time-limit enforcement and manual-review workflow debt should be scheduled before or after Phase 4.
+3. Preserve the existing decision to schedule PDF table extraction improvement before Vocabulary Extractor implementation.
+
+## Amendment — Phase 3 Push Verification — 2027-01-02
+
+- Branch `feat/phase-3-quiz-engine` was pushed to `origin/feat/phase-3-quiz-engine` without force-push.
+- Backend commit: `e10bf9f` (`feat: add shared quiz engine backend`).
+- Frontend commit: `bc14819` (`feat: connect shared quiz engine practice UI`).
+- Reporting commit: `23ee4d0` (`docs: report Phase 3 quiz engine milestone`).
+- Final frontend contract correction: `fd735e4` (`fix: type quiz feedback response fields`).
+- The final implementation commit is `fd735e4`; this reporting amendment is commit `442e70b`. The working tree is clean.
+- Remote root verification shows `.env.example`, `.gitignore`, `AGENTS.md`, `DEVELOPMENT_STATUS.md`, `PHASE_REPORTS.md`, `PROJECT_CORE.md`, `README.md`, `backend/`, `frontend/`, and `pyproject.toml` directly at the repository root.
+
+
+## Amendment — Pull Request Access — 2027-01-02
+
+A pull request creation attempt for `feat/phase-3-quiz-engine` targeting `main` was rejected by the connected GitHub integration with HTTP 403 `Resource not accessible by integration`. The feature branch remains pushed and synchronized. No merge was attempted.
+
+## Amendment — Phase 3 Authorization Reaffirmed — 2027-01-02
+
+The project owner reaffirmed Phase 3 authorization after accepting and closing the Phase 2 review. The existing implementation on `feat/phase-3-quiz-engine` remains the approved Phase 3 work product. No duplicate implementation commits were created. `main` remains unchanged at the approved Phase 2 baseline, and Phase 4 remains unauthorized.
+
+## Amendment — Phase 3 Final Acceptance Review — 2027-01-02
+
+### Review decision
+
+The owner’s decision is **CONDITIONAL GO**. The existing Shared Quiz Engine was preserved. Focused acceptance corrections were limited to request-time deadline enforcement, provisional scoring status, safe prompt rendering, expanded tests, migration verification, and documentation consistency. Phase 3 is not merged into `main`, and Phase 4 has not started.
+
+### Repository verification
+
+- Local Git root: `D:\Code\StudyForge`.
+- Approved Phase 2 baseline: `main` and `origin/main` at `d07a4dbf3eb0c15ccf56921d3e3443c24561682b`.
+- Feature branch: `feat/phase-3-quiz-engine`.
+- The feature branch was synchronized before these corrections. Existing implementation commits were preserved.
+- No force-push, history rewrite, merge, or unrelated project change was performed.
+
+### Requirements traceability matrix
+
+| Requirement | Implementation location | Test or verification | Result | Remaining limitation |
+|---|---|---|---|---|
+| Six mandatory question types | `backend/app/quiz/schemas.py`, `assessment.py`, `frontend/src/App.tsx` | `test_all_mandatory_question_types_and_pending_contracts`, Practice renderer test | PASS | Matching and ordering are backend-only secondary types |
+| Type-specific validation | `schemas.py` `validate_question_definition` | malformed definition tests and API validation | PASS | No generated schema documentation |
+| Accepted alternatives and normalization | `assessment.py` `_normalize` | Unicode and short-answer tests | PASS | Fuzzy matching remains disabled |
+| Vietnamese and Japanese Unicode | `assessment.py`, JSON snapshots | Unicode assessment tests | PASS | No locale-specific typography rules |
+| Multiple-choice exact set | `assessment.py` | order-independent set test | PASS | Partial credit is not supported |
+| Numerical tolerance and invalid input | `assessment.py` | tolerance and invalid numeric tests | PASS | No units or significant-figure policy |
+| Question and option randomization | `service.py` snapshot creation | snapshot persistence and API session tests | PASS | Randomness is per-session pseudo-random ordering |
+| Snapshot integrity | `QuizSessionQuestion.snapshot` | repeated session retrieval and result persistence tests | PASS | No administrative snapshot inspection endpoint |
+| Session recovery | persisted session GET and answer rows | API resumption and SQLite persistence coverage | PASS | No browser-local offline recovery |
+| Submission idempotency | `service.py` `_finalize` | repeated submission tests | PASS | Manual review updates are deferred |
+| Post-submission edit prevention | `save_answer` lifecycle check | API regression test | PASS | Expired sessions reject edits after request-time enforcement |
+| Answer-key protection | learner session response and assessment mode | response inspection tests | PASS | Single-user local MVP is not examination-grade security |
+| Pending manual assessment | `AssessmentStatus.PENDING`, `is_final`, `score_status` | mixed automatic/manual assessment test | PASS | Manual-review workflow is deferred to Phase 5 |
+| Zero-point scoring | `QuestionCreate.max_points >= 0`, result guard | `test_zero_point_quiz_has_safe_final_result` | PASS | Percentage is null when maximum points are zero |
+| Scoring policy behavior | `QuizCreate.scoring_policy` | unsupported policy validation | PASS | Only `EXACT` is supported in Phase 3 |
+| Time-limit persistence | `QuizSession.deadline_at`, migration `0004_quiz_acceptance` | timed session test and Alembic upgrade | PASS | Request-time enforcement only, as approved for local MVP |
+| Deadline enforcement | `QuizService._enforce_deadline` | boundary, expiration, idempotency tests | PASS | No background expiry worker by design |
+| Remaining-time recovery | session response `remaining_seconds`, Practice countdown | timed service test and frontend build | PASS | Client display depends on server polling at expiry |
+| Safe plain text/Markdown/list/code prompt rendering | `SafeQuestionPrompt` | frontend renderer test, React escaping | PASS | Markdown is intentionally lightweight and does not interpret raw HTML |
+| Mathematical notation | inert prompt text | code/build verification | PARTIAL | Full LaTeX/MathML rendering is deferred and must be scheduled before Phase 5 Course Learning |
+| Document regression | existing document parser/API tests | full backend suite | PASS | Existing accepted PDF/PPTX limitations remain |
+| Migration preservation | Alembic `0003` and `0004` | upgrade from `0002_documents`, preservation test | PASS | SQLite is the exercised database |
+
+### Time-limit enforcement verification
+
+Timed sessions persist `started_at` and `deadline_at`. The server clock is authoritative through `QuizService._now`. Session retrieval, answer recording, result retrieval, and submission enforce the deadline. Expired sessions are finalized as `EXPIRED`, retain saved answers, reject edits, and return the same result on repeated submission. Untimed sessions have no deadline and remain unaffected. The frontend displays a countdown and refreshes the server session at the boundary.
+
+### Assessment correctness verification
+
+Correct, incorrect, unanswered, pending, and zero-point paths are represented separately. Pending manual assessment is never counted as incorrect. A result containing pending items returns `is_final=false`, `score_status=PENDING_REVIEW`, and no percentage. Unsupported scoring policies are rejected by schema validation. AI grading remains deferred to Phase 5.
+
+### Rendering and security verification
+
+The prompt renderer uses React text nodes, list elements, inline code, and fenced-code blocks. Raw HTML, scripts, and embedded code are not executed. Mathematical notation remains inert text and is explicitly documented as deferred. Assessment-mode session responses omit answer specifications, correct identifiers, correctness feedback, and explanations before submission. Completed result responses disclose outcomes only after server-side finalization. This boundary is appropriate for the approved single-user local MVP and is not production examination security.
+
+### Migration and verification results
+
+- `pytest -q` — exit 0, **29 passed**, 1 framework warning.
+- `python -m compileall -q backend/app` — exit 0.
+- `ruff check backend/app backend/tests` — exit 0.
+- `alembic upgrade head` from `backend` — exit 0, head `0004_quiz_acceptance`.
+- Upgrade from `0002_documents` to `head` — exit 0, existing document and generation-job rows preserved.
+- `npm run typecheck` — exit 0.
+- `npm run lint` — exit 0.
+- `npm test -- --run` — exit 0, **4 files and 10 tests passed**.
+- `npm run build` — exit 0.
+- Existing document processing regression tests — included in the 29-test backend suite and passing.
+
+### Documentation and Git status
+
+- `AGENTS.md` now documents feature-branch workflow, mandatory verification, merge/phase gates, and pull-request permission failure handling.
+- `DEVELOPMENT_STATUS.md` reflects the approved `main` baseline, the current feature branch, migration head, test counts, and the manual PR blocker.
+- The pull-request integration returned HTTP 403 `Resource not accessible by integration`. No further automated PR attempts will be made. Manual PR creation is required.
+- Latest implementation correction commit: `35fa88f`. Final acceptance report commit: `ddb29a2`. Both are pushed to `origin/feat/phase-3-quiz-engine` without force-push.
+
+### Recommendation
+
+**CONDITIONAL GO.** The focused acceptance corrections and verification pass. The remaining conditions are manual pull-request creation/review, explicit owner approval before merging into `main`, and scheduling full mathematical rendering before Phase 5 Course Learning. Phase 4 remains unauthorized.
+
+
