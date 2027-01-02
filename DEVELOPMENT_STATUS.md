@@ -5,13 +5,17 @@ Phases 1, 1.1 and 2 are complete. Phase 3 — Shared Quiz Engine is **APPROVED a
 
 The repository root is `D:\Code\StudyForge`. The official [repository](https://github.com/maianh183/StudyForge) uses `main`. The foundation includes provider contracts, document processing and deterministic quizzes. The post-merge gates passed with 29 backend tests, 10 frontend tests and migration head `0004_quiz_acceptance`. See [the verification record](PHASE_REPORTS.md).
 
-## Roadmap and limitations
-- Phase 4 is authorized on `feat/phase-4-vocabulary-learning`. Verify text PDF tables first, then build vocabulary import, practice, mastery and review.
-- Schedule full mathematical rendering before Phase 5 Course Learning. Manual assessment and AI-assisted assessment remain deferred to Phase 5.
-- Phase 6 covers broader tracking and review. Synchronous extraction, limited PPTX support, no OCR, basic pagination and local single-user operation remain limitations.
-- No active Phase 3 blocker. Future phase merges and Phase 5 implementation require separate owner approval.
+## Phase 4 — Vocabulary Learning
 
-## Phase 4 progress
-The branch starts at `35709f7`. The existing PyMuPDF parser now preserves ruled tables and page positions. All 12 document and PDF fixture tests passed before vocabulary extraction began. Borderless and ambiguous pages require manual review.
+Implemented on `feat/phase-4-vocabulary-learning` from the synchronized closure baseline `35709f7`. Implementation through `bf460e6` is ready for owner review. Phase 4 remains unmerged.
 
-Collection import, editing, deterministic generation, shared assessment links and direction-specific review are implemented. The focused vocabulary and quiz suites passed 18 tests. Browser and full migration verification are pending.
+- Verified PDF table handling before extraction. Added multilingual import, editable collections, four directions, typed and choice templates, shared session recovery, mastery and incorrect-answer review.
+- Alembic head is `0005_vocabulary`. Fresh migrations and upgrades preserving document, generation, quiz and assessment records passed in temporary SQLite databases.
+- 46 backend tests, 15 frontend tests, five API smoke checks, Ruff, Python compilation, TypeScript, ESLint and production build passed. Headless Edge exercised scenarios A–E with real local services and synthetic data.
+- Limits include ruled text PDFs, synchronous processing, bounded imports, local single-user storage, known alternatives only and retention of historical quiz data. See [README](README.md) and [Phase reports](PHASE_REPORTS.md).
+
+## Next decisions
+
+Review the feature branch and decide whether to merge. No Phase 4 merge or Phase 5 implementation is authorized. Full math rendering remains scheduled before Course Learning. Manual assessment and AI-assisted assessment remain deferred to Phase 5. Broader progress and review remain Phase 6 scope.
+
+The implementation push was verified against origin. The Phase 4 PR request returned HTTP 403, so [open the comparison manually](https://github.com/maianh183/StudyForge/compare/main...feat/phase-4-vocabulary-learning?expand=1). This tooling limitation does not affect the closed Phase 3 milestone.

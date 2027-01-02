@@ -58,3 +58,7 @@ Every implemented feature is integrated, validated, persisted where required, te
 
 ## Development governance and Phase Review Gate
 `PHASE_REPORTS.md` is the permanent historical record of completed development phases. After each phase, the team must run relevant verification, update `DEVELOPMENT_STATUS.md`, append a comprehensive report to `PHASE_REPORTS.md`, present an executive summary, identify risks and unresolved decisions, and provide a GO, CONDITIONAL GO, or NO-GO recommendation. The next major phase must wait for explicit project-owner approval. Corrections are appended as dated amendments and historical reports are never overwritten.
+
+## Vocabulary learning contract
+
+Vocabulary consumes normalized document blocks and user-confirmed mappings. Preserve original rows and source references, Unicode distinctions, multiple readings and meanings, and separate entries for ambiguous terms. Deterministic templates cover word to reading, word to meaning and both reverse directions. Use the shared quiz contracts for selection, sessions, scoring, snapshots and history. Derive entry and direction mastery from finalized outcomes, excluding unanswered and pending items. Vocabulary-specific incorrect-answer review stays independent of future generalized analytics. No live AI service is required for this workflow.

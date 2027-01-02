@@ -779,3 +779,101 @@ All checks below exited 0 on the merged tree, using isolated SQLite databases.
 - From frontend, `npm run typecheck`, `npm run lint`, `npm test` (10 tests across four files) and `npm run build` passed.
 
 Phase 4 is authorized after this documentation commit synchronizes. PDF table verification precedes vocabulary extraction. No Phase 4 merge or Phase 5 work is authorized.
+
+# Phase 4 — Vocabulary Learning — 2027-01-02
+
+## 1. Executive summary
+
+**GO for owner review.** The local workflow imports real structured data, lets learners correct entries and produces deterministic practice in four directions. Direction-specific mastery and vocabulary review use finalized shared assessments. All mandatory verification gates passed. The branch awaits a manual PR and owner decision. No Phase 4 merge or Phase 5 implementation took place.
+
+## 2. Baseline and objective
+
+The owner accepted PR #1. Post-merge checks passed on `9fb19a1`. Documentation-only commits `ecdc445` and `35709f7` synchronized closure to main. The clean feature branch fast-forwarded to that baseline before any implementation. The first milestone verified PDF tables before vocabulary extraction began. The objective was a document-to-practice workflow without a provider dependency or parallel quiz engine.
+
+## 3. Requirements traceability
+
+| Authorization | Implementation and evidence | Actual result | Status and limits |
+|---|---|---|---|
+| §§1–3 closure and branch | Git parents and tree comparison, preceding owner amendment, remote refs | Approved Phase 3 tree retained. Phase 4 starts at `35709f7` | PASS |
+| §§4–5 PDF | `documents/parsers/pdf_parser.py`, `test_pdf_tables.py`, browser B | Two pages, header candidate, missing cell, multilingual values, rectangles and outside text recovered. Unsupported layouts preserve text and warn | PASS for ruled text grids |
+| §§6–7 normalized inputs | `vocabulary/extraction.py`, `test_document_import`, paste test | XLSX, CSV, DOCX, PDF and delimited text share one projection | PASS, no OCR |
+| §§8–10 persistence and mapping | `models.py`, `schemas.py`, `0005_vocabulary.py`, paste and mapping tests | Optional columns, alternate values, no header, duplicate flags, validation, selection and corrections verified | PASS, bounded imports |
+| §11 management | `collections.py`, management and history tests | Create, search, filter, edit and delete preserve recorded quiz outcomes | PASS |
+| §§12–15 question generation | `generation.py`, `quiz/assessment.py`, ambiguity, normalization, language and fallback tests | Four directions, real compatible distractors, accepted alternatives, repeatable templates, exact Unicode checks and typing fallback | PASS, known alternatives only |
+| §§16–17 configuration and reuse | `PracticeConfig`, `QuizService`, mixed configuration and snapshot tests | Group, entry, mode, order, count and format controls route into saved shared definitions and sessions | PASS, bank limit 500 |
+| §§18–19 mastery and review | `mastery.py`, end-to-end and edit tests | Replayed submit leaves counts unchanged, unanswered items omitted, weak and recent filters verified | PASS |
+| §20 REST | `vocabulary/api.py`, TestClient fixtures and injected rollback | Validation, collection ownership of entry IDs, eligible count, filtered mastery and atomic definition creation | PASS, local single user |
+| §21 interface | `Vocabulary.tsx`, `vocabularyApi.ts`, `vocabulary.css`, shared `App.tsx`, component tests and Edge | Library, reviewable import, editing, live counts, player recovery and results worked | PASS, no formal accessibility audit |
+| §§22–24 verification | Sections 7–8 below | Five real browser workflows, full automated suites, migration and build checks passed | PASS |
+| §§25–27 scope and delivery | Diff review, README, status, Git verification | Verified branch pushed. No excluded producer or provider calls | PASS for implementation, manual PR required |
+
+## 4. Documents and import behavior
+
+The original [PyMuPDF](https://github.com/pymupdf/PyMuPDF) dependency provides line-based table detection and page coordinates. [pdfplumber](https://github.com/jsvine/pdfplumber) was considered as a separate MIT-licensed table parser. Using PyMuPDF retained the installed PDF stack and avoided another parser and coordinate conversion. No licensing change is claimed. Review PyMuPDF's AGPL or commercial terms before distribution. Only the existing library was exercised.
+
+Strict line detection accepts rectangular grids with explicit cell boundaries. Empty outlined cells remain empty strings. Table and cell geometry, page number, first-row candidates and surrounding text are retained. Text spans starting inside detected tables are excluded from ordinary paragraphs. Merged or unruled layouts are unreliable. Borderless and shifted-column fixtures retained text with warnings. No OCR or cross-page joining is attempted. Previously processed documents keep their old blocks.
+
+Header suggestions match English, Japanese and Vietnamese aliases in the first ten rows. The user can change the header, choose none, map or ignore fields, and inspect original cells. Preview flags missing fields, irregular width, unmapped columns and exact repeated raw rows. A word plus one reading or meaning is required. The UI initially deselects flagged rows. The user can correct, retain or exclude them. No automatic merging or language conversion occurs.
+
+## 5. Data and architecture
+
+- Alembic `0005_vocabulary` adds collections and entries with stable IDs, validated JSON fields, timestamps, source snapshots and entry revisions. Readings, meanings and tags are ordered arrays. Per-entry languages may override collection defaults. Import saves row number, original cells and document/table provenance.
+- Question links index immutable template fingerprints, entry revisions and directions. Quiz links cache definition fingerprints. Editing retires stale definitions using a general archive flag. New starts and retakes on retired definitions are blocked. Active snapshots, submitted results and historical provenance survive edits and deletion.
+- The quiz service supports caller-owned transactions for generation. An injected failure at definition creation rolled back question inserts. Session selection, randomization, answer storage, deadlines, finalization, results and retakes stay in the existing quiz module. The shared player restores server state from its URL. Only saved answers survive refresh.
+
+## 6. Assessment, mastery and review
+
+For WORD_TO_READING and WORD_TO_MEANING the prompt is the word. READING_TO_WORD and MEANING_TO_WORD use the first listed reading or meaning. One template per eligible entry and direction is considered. An index over all known prompt variants in compatible languages includes valid answers outside the selected subset. Homophones, distinct meanings of one word and shared translations remain separate entries. All known valid alternatives are accepted for typing and excluded from wrong choices. No context is invented.
+
+Choices use the shared single-choice contract. The seeded generator removes normalized duplicates, favors labels near the correct answer in length, and chooses up to three other real values of the same kind. Two or three options are allowed. Without safe distractors the question becomes typing with a warning. Missing directions are skipped with a reason. Mixed format alternates choice and typing before session randomization. The seed controls templates for stable entries. The engine independently shuffles each session. NFC, whitespace collapse and optional case sensitivity preserve accents and script distinctions. There is no fuzzy matching.
+
+Mastery is a grouped read of durable finalized assessment rows joined to current entry revisions. The aggregate exposes attempts, correct and incorrect counts, accuracy and last attempt, success and error timestamps. Unanswered and pending items are excluded. Repeated submissions reuse the same results. Word, reading, meaning or entry-language changes start a new revision. Notes, tags and grouping retain history. Weak means below 75% with at least one graded attempt. Review can target any earlier error, an error in the last seven days or weak directions, combined with collection, direction, entry and lesson selections. Creating review practice never resets counts.
+
+## 7. Verification commands and results
+
+All commands below exited 0. Test databases, synthetic files and browser storage were isolated from user data.
+
+| Location | Command or check | Result |
+|---|---|---|
+| Root, before extractor | `python -m pytest -q backend/tests/test_pdf_tables.py backend/tests/test_documents.py --tb=short` | 12 passed |
+| Root | `python -m pytest -q` | 46 passed, including document and quiz regression tests. One Starlette multipart deprecation warning |
+| Root | `python -m ruff check backend/app backend/tests backend/alembic/versions` | Passed |
+| Root | `python -m compileall -q backend/app` | Passed |
+| Backend with temporary DATABASE_URL | `python -m alembic upgrade head` and `python -m alembic current` | Fresh SQLite reached `0005_vocabulary (head)` |
+| Root | `python -m pytest -q backend/tests/test_migrations.py backend/tests/test_vocabulary.py --tb=short -x` | 16 passed at that checkpoint. Subsequent language/provenance test included in full suite |
+| Backend | Python FastAPI TestClient GET under /api for health, ai/providers, documents, quiz/definitions and vocabulary/collections | Five HTTP 200 responses |
+| Frontend | `npm run typecheck` and `npm run lint` | Both passed, no ESLint warnings |
+| Frontend | `npm test` | 15 tests passed in five files, including five mocked Vocabulary component tests |
+| Frontend | `npm run build` | Vite built 27 modules |
+| Root | `git diff --check main...HEAD` | Passed on implementation |
+
+The migration suite verified fresh installation, pre-existing ORM tables, document and generation-job records from revision 0002, and populated revision 0004 quiz, session and assessment rows. The legacy definition remained active and its 100% assessment was unchanged. SQLite foreign-key inspection found no violations. PostgreSQL was not tested.
+
+## 8. End-to-end evidence
+
+A temporary Node Playwright Core script ran headless Microsoft Edge against local Vite and Uvicorn on loopback, with a new SQLite database and temporary document directory. The final run exited 0. These were browser interactions against the real API. Vitest uses mocked fetch separately. Backend fixtures use the FastAPI test client.
+
+| Scenario | Observed outcome |
+|---|---|
+| A — XLSX | Uploaded Japanese/Vietnamese workbook, checked mapping, imported the complete row and submitted all four directions. One deliberate error yielded 75%. Direction counts appeared after returning to the collection. API tests also verified eight distinct entry/direction aggregates for two corrected entries. |
+| B — PDF | Uploaded a two-page ruled PDF, selected the second table and verified the meaning mapping. Four correct typed answers yielded 100%. The result source showed page 2. |
+| C — Ambiguity | Pasted three entries. For はし the answer 箸 was accepted for the selected 橋 entry. Choice practice omitted 箸, retained 猫 and graded 橋 correctly. API tests also covered homographs and shared translations. |
+| D — Persistence | Reloaded after saving がっこう, restarted the test API on the same database, reloaded again and found the answer and saved count restored. Submission, collection and mastery retrieval succeeded. |
+| E — Review | Incorrect review selected only the missed direction, scored 100% after correction and left the original session URL at 75%. |
+
+The collection view also fit a 390-pixel viewport without page overflow. This was a layout check, not an accessibility certification.
+
+## 9. Risks, limits and scope
+
+- Bounds are 50 tables in 2,000 blocks, 500 rows per table, 100 columns, 20,000 cells per table, 500 entries per collection and 500 questions per bank. Larger candidate sets use a fixed or seeded subset before shared selection. Split large imports. One collection import takes one source table.
+- Check source previews. Plain text uses one record per line and an inferred delimiter. Vertical bars separate alternatives. Ambiguous PDF geometry, unknown synonyms and incomplete source data still require learner review.
+- Derived aggregates avoid double writes but may need indexing or caching for large histories. Current processing is synchronous. The single-user database retains historical content even when a collection is removed. Retired quizzes are excluded from new practice. Keep result links for historical access.
+- No unrelated application redesign, live AI, OCR, generated course content, authentication, speech, scheduling, analytics platform or distributed workers were introduced. Math typesetting and manual grading remain deferred. No mandatory scope deviation identified.
+
+## 10. Git milestones and review
+
+Branch `feat/phase-4-vocabulary-learning` starts at `35709f7`. PDF work is `dbc1c69`, import and persistence `8af4849`, shared generation and mastery `0e417c4`, frontend and player `772c78d`, and final implementation and verification `bf460e6c174890d94cdee862ea77505ba78f99ee`. The official remote reported this implementation SHA and unchanged main before this report was appended.
+
+One Phase 4 PR creation request returned HTTP 403, `Resource not accessible by integration`. No retry was made. [Create the manual PR](https://github.com/maianh183/StudyForge/compare/main...feat/phase-4-vocabulary-learning?expand=1). The owner should review the documented import bounds, grading policy and retention behavior, then decide whether to approve the feature and authorize its merge. Phase 5 requires separate authorization.
+
+**Owner decision pending.** The recommendation is GO for review. No merge is implied.
