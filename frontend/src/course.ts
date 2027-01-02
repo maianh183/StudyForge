@@ -1,6 +1,14 @@
 import type { Consent } from './learning'
 export type Block = { id: string; kind: string; text: string; document: string }
-export type Lesson = { id?: string; title: string; sources: string[]; complete?: boolean }
+export type Lesson = {
+  id?: string
+  title: string
+  sources: string[]
+  complete?: boolean
+  current?: Edition
+  draft?: Edition
+  history?: Edition[]
+}
 export type Chapter = { id?: string; title: string; lessons: Lesson[] }
 export type Card = {
   id: string
@@ -22,3 +30,16 @@ export type Course = Card & {
 }
 export type Action = (label: string, fn: () => Promise<Course>) => void
 export type StudyProps = { course: Course; chapter: Chapter; run: Action; options: Consent }
+
+export type Content = {
+  objectives: string[]
+  prerequisites: string
+  explanation: string
+  definitions: string
+  examples: string
+  supplemental: string
+  limitations: string
+  summary: string
+  sources: string[]
+}
+export type Edition = { content: Content; provider: string; model: string; job: string; edited: boolean }

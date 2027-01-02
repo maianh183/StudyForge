@@ -24,3 +24,5 @@ Course Learning and Real AI Integration is authorized on `feat/phase-5-course-le
 - **5C** Fixed-host HTTP adapters, task routing, consent, attempt reservations, source preparation, Settings and startup recovery. 19 backend checks and 3 app tests passed plus TypeScript and ESLint. Live OpenAI and Gemini NOT VERIFIED.
 
 - **5D** Persistent ordered chapters and lessons, document guards, library, outline review and job feedback. 7 course and migration checks plus 3 shell tests passed. Invalid output no longer cools down unrelated tasks.
+
+- **5E** Individual and selected chapter drafts, source-linked reader, completion and preserved edits. Four course tests and two renderer tests passed with lint and type checks.

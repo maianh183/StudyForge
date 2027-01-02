@@ -1,3 +1,4 @@
+import Lessons from './Lessons'
 import { useState, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { listDocuments, type StudyDocument } from './api'
@@ -300,11 +301,7 @@ export default function Courses() {
                   ))}
                 </div>
                 <h2>{ch.title}</h2>
-                {ch.lessons.map((l) => (
-                  <section className="card" key={l.id}>
-                    {l.title}
-                  </section>
-                ))}
+                <Lessons key={ch.id} course={c} chapter={ch} run={run} options={options} />
               </>
             )}
           </>

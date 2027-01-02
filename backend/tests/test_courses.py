@@ -56,3 +56,23 @@ def test_multiple_and_chunking(client):
     assert len(d["chapters"]) == 3 and len(d["overlap"]) == 2
     with pytest.raises(HTTPException):
         list(chunks(d["sources"], 2))
+
+
+def test_lesson_history(client):
+    path, ch = setup_course(client)
+    url = path + "/lessons/" + ch["lessons"][0]["id"]
+    d = post(client, url, {})
+    assert post(client, url, {}) == client.get(path).json()
+    draft = d["chapters"][0]["lessons"][0]["draft"]
+    content = draft["content"]
+    assert "猫" in content["explanation"]
+    assert client.put(url, json=dict(version=d["version"], content={**content, "sources": ["other"]})).status_code == 422
+    content["explanation"] = "My edit"
+    saved = client.put(url, json=dict(version=d["version"], content=content)).json()
+    assert client.put(url, json=dict(version=d["version"], content=content)).status_code == 409
+    assert client.put(url, json=dict(version=saved["version"], complete=True)).json()["completed"] == 1
+    d = post(client, url, {"regenerate": True})
+    lesson = d["chapters"][0]["lessons"][0]
+    assert lesson["current"]["edited"] and lesson["draft"]["job"] != draft["job"]
+    new = client.put(url, json=dict(version=d["version"], content=lesson["draft"]["content"])).json()
+    assert new["chapters"][0]["lessons"][0]["history"][0]["content"]["explanation"] == "My edit"
