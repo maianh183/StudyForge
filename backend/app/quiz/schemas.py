@@ -196,11 +196,22 @@ class AssessmentResultResponse(BaseModel):
 
 def _require_option_ids(options: list[QuestionOptionInput], ids: list[str]) -> None:
     available = {option.id for option in options}
-    if not ids or any(identifier not in available for identifier in ids):
+    if not ids or any(not isinstance(identifier,str) or identifier not in available for identifier in ids):
         raise ValueError("Answer specification references invalid option identifiers")
 
 
 def validate_question_definition(question_type: QuestionType, options: list[QuestionOptionInput], answer_spec: dict[str, Any]) -> None:
+    if any(not x.id.strip() or not x.label.strip() for x in options):
+        raise ValueError("Options cannot be blank")
+    if question_type in (QuestionType.SHORT_ANSWER,QuestionType.FILL_IN_THE_BLANK):
+        specs=[answer_spec] if question_type==QuestionType.SHORT_ANSWER else answer_spec.get("blanks")
+        if not isinstance(specs,list):
+            raise ValueError("Missing blanks")
+        for spec in specs:
+            if not isinstance(spec,dict) or not isinstance(spec.get("accepted_answers"),list) or any(not isinstance(a,str) or not a.strip() for a in spec["accepted_answers"]):
+                raise ValueError("Expected nonempty text alternatives")
+            if spec.get("unicode_form","NFKC") not in ("NFKC","NFC") or any(type(spec.get(k,False)) is not bool for k in ("case_sensitive","normalize_whitespace")):
+                raise ValueError("Invalid normalization policy")
     if question_type == QuestionType.SINGLE_CHOICE:
         if len(options) < 2 or not isinstance(answer_spec.get("correct_option_id"), str):
             raise ValueError("SINGLE_CHOICE requires at least two options and one correct_option_id")
@@ -208,6 +219,7 @@ def validate_question_definition(question_type: QuestionType, options: list[Ques
     elif question_type == QuestionType.MULTIPLE_CHOICE:
         if len(options) < 2 or not isinstance(answer_spec.get("correct_option_ids"), list):
             raise ValueError("MULTIPLE_CHOICE requires options and correct_option_ids")
+        _require_option_ids(options,answer_spec["correct_option_ids"])
         if len(answer_spec["correct_option_ids"]) != len(set(answer_spec["correct_option_ids"])):
             raise ValueError("MULTIPLE_CHOICE correct option identifiers must be unique")
         _require_option_ids(options, answer_spec["correct_option_ids"])
@@ -224,10 +236,10 @@ def validate_question_definition(question_type: QuestionType, options: list[Ques
         if not isinstance(blanks, list) or not blanks or any(not isinstance(item, dict) or not isinstance(item.get("accepted_answers"), list) or not item["accepted_answers"] for item in blanks):
             raise ValueError("FILL_IN_THE_BLANK requires accepted answers for each blank")
     elif question_type == QuestionType.NUMERICAL:
-        if not isinstance(answer_spec.get("correct"), (int, float)) or isinstance(answer_spec.get("correct"), bool) or not math.isfinite(float(answer_spec["correct"])):
+        if not isinstance(answer_spec.get("correct"), (int, float)) or abs(answer_spec["correct"])>1.79e308 or isinstance(answer_spec.get("correct"), bool) or not math.isfinite(float(answer_spec["correct"])):
             raise ValueError("NUMERICAL requires a finite numeric correct value")
         tolerance = answer_spec.get("tolerance", 0)
-        if not isinstance(tolerance, (int, float)) or not math.isfinite(float(tolerance)) or tolerance < 0:
+        if isinstance(tolerance,bool) or not isinstance(tolerance, (int, float)) or abs(tolerance)>1.79e308 or not math.isfinite(float(tolerance)) or tolerance < 0:
             raise ValueError("NUMERICAL tolerance must be non-negative")
     elif question_type == QuestionType.MATCHING:
         pairs = answer_spec.get("pairs")

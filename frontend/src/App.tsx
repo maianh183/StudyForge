@@ -58,6 +58,7 @@ function QuestionInput({ question, onAnswer }: { question: QuizQuestion; onAnswe
     const selected = Array.isArray(current) ? current as string[] : current ? [current as string] : []
     return <div className="quiz-options">{question.options.map((option) => { const active = selected.includes(option.id); return <button key={option.id} className={active ? 'quiz-option selected' : 'quiz-option'} onClick={() => onAnswer(question.question_type === 'MULTIPLE_CHOICE' ? (active ? selected.filter((id) => id !== option.id) : [...selected, option.id]) : option.id)}>{option.label}</button> })}</div>
   }
+  if(['ESSAY','CODE_ANALYSIS','CODE_WRITING'].includes(question.question_type)) return <textarea aria-label="Your answer" rows={8} className="quiz-input" value={String(current??'')} onChange={e=>onAnswer(e.target.value)} />
   const value = Array.isArray(current) ? current.join(', ') : current ?? ''
   return <input aria-label="Your answer" className="quiz-input" value={String(value)} onChange={(event) => onAnswer(question.question_type === 'FILL_IN_THE_BLANK' ? event.target.value.split(',').map((item) => item.trim()) : question.question_type === 'NUMERICAL' ? Number(event.target.value) : event.target.value)} placeholder={question.question_type === 'FILL_IN_THE_BLANK' ? 'Enter answers separated by commas' : 'Your answer'} />
 }
@@ -70,6 +71,7 @@ function answerLabel(question: QuizQuestion | undefined, value: unknown): string
 
 function PracticePage() {
   const [params,setParams]=useSearchParams()
+  const course=params.get('course')
   const collection=params.get('collection')
   const sid=params.get('session')
   const [draft,setDraft]=useState<unknown>(undefined)
@@ -106,13 +108,13 @@ function PracticePage() {
     return () => window.clearInterval(interval)
   }, [session?.id, session?.deadline_at, session?.state, session?.remaining_seconds])
   const ensureSynthetic = async () => { setBusy(true); setError(''); try { await createSyntheticQuiz(); await load() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Synthetic quiz creation failed') } finally { setBusy(false) } }
-  function show(id:string){setParams(collection?{session:id,collection}:{session:id})}
+  function show(id:string){setParams(course?{course,session:id}:collection?{session:id,collection}:{session:id})}
   async function action(fn:()=>Promise<void>){
     setBusy(true);setError('')
     try{await fn()}catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}
   }
   const begin=(quiz:Quiz)=>action(async()=>show((await startQuiz(quiz.id,quiz.feedback_policy==='IMMEDIATE'?mode:'ASSESSMENT')).id))
-  const back=collection?<Link to={'/vocabulary?collection='+encodeURIComponent(collection)}>Back to vocabulary</Link>:<button className="secondary" onClick={()=>setParams({})}>Back to quiz library</button>
+  const back=course?<Link to={'/courses?id='+encodeURIComponent(course)}>Back to course</Link>:collection?<Link to={'/vocabulary?collection='+encodeURIComponent(collection)}>Back to vocabulary</Link>:<button className="secondary" onClick={()=>setParams({})}>Back to quiz library</button>
   const problem=error&&<div role="alert" className="error-banner">{error}</div>
   if(result && session)return <Page title="Practice result" eyebrow="Deterministic assessment">
     {problem}<div className="card result-card">

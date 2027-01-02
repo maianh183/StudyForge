@@ -21,6 +21,7 @@ export type Card = {
   status: string
 }
 export type Course = Card & {
+  exercises: Exercise[]
   version: number
   provider: string
   objectives: string[]
@@ -43,3 +44,22 @@ export type Content = {
   sources: string[]
 }
 export type Edition = { content: Content; provider: string; model: string; job: string; edited: boolean }
+
+export type Exercise = {
+  chapter: string
+  id: string
+  key_state: string
+  status: string
+  provider?: string
+  original_key?: string
+  links: string[]
+  question: {
+    question_type: string
+    prompt: string
+    origin: string
+    options: { id: string; label: string }[]
+    answer_spec: object
+    explanation: string
+    max_points: number
+  }
+}

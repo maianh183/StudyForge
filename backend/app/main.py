@@ -1,3 +1,4 @@
+from app.courses import exercises  # noqa: F401
 from app.courses import lessons  # noqa: F401
 from app.courses.api import router as courses_router
 from sqlalchemy.orm.exc import StaleDataError

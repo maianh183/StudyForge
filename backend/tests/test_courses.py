@@ -76,3 +76,52 @@ def test_lesson_history(client):
     assert lesson["current"]["edited"] and lesson["draft"]["job"] != draft["job"]
     new = client.put(url, json=dict(version=d["version"], content=lesson["draft"]["content"])).json()
     assert new["chapters"][0]["lessons"][0]["history"][0]["content"]["explanation"] == "My edit"
+
+
+def review(client, path, c, index=0):
+    item = c["exercises"][index]
+    return post(client, path + "/exercises/" + item["id"], dict(version=c["version"], approve=True, question=item["question"]))
+
+
+def test_extraction_and_quiz(client):
+    from test_vocabulary import answer, Q
+
+    path, ch = setup_course(client)
+    route = path + "/chapters/" + ch["id"] + "/extract"
+    d = post(client, route)
+    assert len(post(client, route)["exercises"]) == 2
+    first, second = d["exercises"]
+    assert first["question"]["options"][0] == dict(id="A", label="猫")
+    assert first["question"]["explanation"] == "猫 means cat."
+    assert second["key_state"] == "MISSING"
+    assert client.post(path + "/exercises/" + second["id"], json=dict(version=d["version"], approve=True, question=second["question"])).status_code == 422
+    d = review(client, path, d)
+    d["exercises"][1]["question"]["answer_spec"] = {"accepted_answers": ["mèo"]}
+    assert review(client, path, d, 1)["exercises"][1]["key_state"] == "USER_SUPPLIED"
+    config = dict(count=1, mode="ASSESSMENT", chapter=ch["id"])
+    quiz = post(client, path + "/quizzes", config)
+    assert quiz == post(client, path + "/quizzes", config)
+    session = post(client, Q + "/definitions/" + quiz["quiz_id"] + "/sessions", {"mode": "ASSESSMENT"})
+    assert "answer_spec" not in str(session)
+    answer(client, session, 0, "A")
+    url = Q + "/sessions/" + session["id"]
+    result = post(client, url + "/submit")
+    assert result["percentage"] == 100 and result["items"][0]["source"]["origin"] == "SOURCE_EXTRACTED"
+    client.delete(path)
+    assert client.get(url + "/results").json() == result
+
+
+def supplemental(client, path, ch, types):
+    return post(client, path + "/chapters/" + ch["id"] + "/generate", dict(types=types, count=len(types), difficulty="easy"))
+
+
+def test_supported_exercises(client):
+    from app.courses.producers import Kind
+
+    path, ch = setup_course(client)
+    d = supplemental(client, path, ch, list(Kind.__args__))
+    assert len(d["exercises"]) == 9
+    for i in range(9):
+        d = review(client, path, d, i)
+    assert post(client, path + "/quizzes", dict(count=9, mode="PRACTICE"))["quiz_id"]
+    assert client.post(path + "/quizzes", json=dict(count=10, mode="PRACTICE")).status_code == 422

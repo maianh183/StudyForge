@@ -1,3 +1,4 @@
+import Exercises from './Exercises'
 import Lessons from './Lessons'
 import { useState, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
@@ -302,6 +303,7 @@ export default function Courses() {
                 </div>
                 <h2>{ch.title}</h2>
                 <Lessons key={ch.id} course={c} chapter={ch} run={run} options={options} />
+                <Exercises key={'ex' + ch.id} course={c} chapter={ch} run={run} options={options} />
               </>
             )}
           </>
