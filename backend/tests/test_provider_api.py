@@ -11,7 +11,7 @@ def test_provider_status_distinguishes_operational_state():
     assert providers['mock']['implemented'] is True
     assert providers['mock']['operational'] is True
     assert providers['openai']['registered'] is True
-    assert providers['openai']['implemented'] is False
+    assert providers['openai']['implemented'] is True
     assert providers['openai']['operational'] is False
 
 

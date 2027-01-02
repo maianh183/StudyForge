@@ -68,7 +68,51 @@ def test_vocabulary_upgrade_keeps_populated_quiz_history(tmp_path):
     assert result.returncode == 0, result.stderr
     assert {"vocabulary_collections","vocabulary_entries","vocabulary_questions","vocabulary_quizzes"} <= set(inspect(engine).get_table_names())
     with engine.connect() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0005_vocabulary"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0008_reviews"
         assert db.execute(text("""SELECT q.archived,r.percentage FROM quizzes q JOIN quiz_sessions s
             ON s.quiz_id=q.id JOIN assessment_results r ON r.session_id=s.id""")).one() == (0,100)
         assert not db.execute(text("PRAGMA foreign_key_check")).all()
+
+def test_phase5_preserves_phase4_learning_records(tmp_path):
+    from fastapi.testclient import TestClient
+    from sqlalchemy.orm import Session
+    from app.main import app
+    from app.db import get_db
+    from app.api import document_service
+    from app.documents.service import DocumentService
+    from app.core.config import Settings
+    from test_vocabulary import import_table,start,answer,post,Q
+    url=f"sqlite:///{tmp_path/'phase4.db'}"
+    assert run_migration(url,"0005_vocabulary").returncode==0
+    engine=create_engine(url)
+    def isolated():
+        with Session(engine,autoflush=False) as db:
+            yield db
+    app.dependency_overrides[get_db]=isolated
+    app.dependency_overrides[document_service]=lambda:DocumentService(Settings(storage_dir=str(tmp_path/"uploads")))
+    try:
+        with engine.begin() as db:
+            db.execute(text("INSERT INTO generation_jobs (id,task_category,status,attempts,created_at,updated_at) VALUES ('legacy','DOCUMENT_ANALYSIS','COMPLETED',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"))
+        with TestClient(app) as client:
+            path=import_table(client,"xlsx")
+            s=start(client,path)
+            answer(client,s,0,"がっこう")
+            session=Q+"/sessions/"+s["id"]
+            result=post(client,session+"/submit")
+            stats=client.get(path+"/mastery").json()
+            assert stats and result["correct_count"]==1
+        def snapshot():
+            with engine.connect() as db:
+                return {key:db.execute(text(f"SELECT * FROM {key} ORDER BY id")).all() for key in ("documents","document_content_blocks","vocabulary_collections","vocabulary_entries","quizzes","quiz_session_questions","assessment_results","question_assessment_results")}
+        before=snapshot()
+        assert all(before.values())
+        result_migration=run_migration(url)
+        assert result_migration.returncode==0,result_migration.stderr
+        assert snapshot()==before
+        with TestClient(app) as client:
+            assert client.get(path+"/mastery").json()==stats
+            assert client.get(session+"/results").json()==result
+            assert client.get("/api/ai/jobs").json()[0]["id"]=="legacy"
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()

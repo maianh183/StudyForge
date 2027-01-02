@@ -30,9 +30,9 @@ class Settings(BaseModel):
     ai_max_retries: int = int(os.getenv("AI_MAX_RETRIES", "2"))
     ai_request_timeout_seconds: int = int(os.getenv("AI_REQUEST_TIMEOUT_SECONDS", "30"))
     openai_api_key: str | None = os.getenv("OPENAI_API_KEY") or None
-    openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    openai_model: str = os.getenv("OPENAI_MODEL", "")
     gemini_api_key: str | None = os.getenv("GEMINI_API_KEY") or None
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "")
     storage_dir: str = os.getenv("STORAGE_DIR", "./storage/documents")
     max_upload_size_mb: int = int(os.getenv("MAX_UPLOAD_SIZE_MB", "25"))
     max_archive_size_mb: int = int(os.getenv("MAX_ARCHIVE_SIZE_MB", "100"))

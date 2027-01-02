@@ -1,7 +1,11 @@
+import {Assessment,Pending} from './Assessment'
+import Courses from './Courses'
+import AISettings from './AISettings'
+import RichContent from './RichContent'
 import Vocabulary from './Vocabulary'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { answerQuiz, createPastedDocument, createSyntheticQuiz, deleteDocument, getDocumentContent, getHealth, getProviderSettings, getQuizSession, getQuizResults, retakeQuiz, listDocuments, listQuizzes, renameDocument, retryDocument, startQuiz, submitQuiz, uploadDocuments, type DocumentContent, type Quiz, type QuizQuestion, type QuizResult, type QuizSession, type StudyDocument } from './api'
+import { answerQuiz, createPastedDocument, createSyntheticQuiz, deleteDocument, getDocumentContent, getHealth, getQuizSession, getQuizResults, retakeQuiz, listDocuments, listQuizzes, renameDocument, retryDocument, startQuiz, submitQuiz, uploadDocuments, type DocumentContent, type Quiz, type QuizQuestion, type QuizResult, type QuizSession, type StudyDocument } from './api'
 
 const navigation = [
   ['/', 'Dashboard', '⌂'], ['/documents', 'Documents', '▤'], ['/courses', 'Courses', '◈'], ['/vocabulary', 'Vocabulary', '文'],
@@ -45,9 +49,7 @@ function DocumentsPage() {
 }
 
 function Settings() {
-  const [settings, setSettings] = useState<{ primary_provider: string; fallback_providers: string[]; allow_paid_fallback: boolean } | null>(null)
-  useEffect(() => { getProviderSettings().then(setSettings).catch(() => setSettings(null)) }, [])
-  return <Page title="Settings" eyebrow="Workspace configuration"><div className="card settings"><div><span className="label">AI provider</span><h3>{settings?.primary_provider ?? 'Loading'}</h3><p>Credentials stay on the backend. The local mock provider works without an API key.</p></div><div className="setting-row"><span>Automatic fallback</span><span className={settings?.allow_paid_fallback ? 'pill warning' : 'pill'}>{settings?.allow_paid_fallback ? 'Paid fallback enabled' : 'Paid fallback off'}</span></div><div className="setting-row"><span>Fallback order</span><span>{settings?.fallback_providers.join(', ') || 'None configured'}</span></div></div></Page>
+  return <Page title="Settings" eyebrow="Workspace configuration"><AISettings /></Page>
 }
 
 function QuestionInput({ question, onAnswer }: { question: QuizQuestion; onAnswer: (answer: unknown) => void }) {
@@ -57,20 +59,9 @@ function QuestionInput({ question, onAnswer }: { question: QuizQuestion; onAnswe
     const selected = Array.isArray(current) ? current as string[] : current ? [current as string] : []
     return <div className="quiz-options">{question.options.map((option) => { const active = selected.includes(option.id); return <button key={option.id} className={active ? 'quiz-option selected' : 'quiz-option'} onClick={() => onAnswer(question.question_type === 'MULTIPLE_CHOICE' ? (active ? selected.filter((id) => id !== option.id) : [...selected, option.id]) : option.id)}>{option.label}</button> })}</div>
   }
+  if(['ESSAY','CODE_ANALYSIS','CODE_WRITING'].includes(question.question_type)) return <textarea aria-label="Your answer" rows={8} className="quiz-input" value={String(current??'')} onChange={e=>onAnswer(e.target.value)} />
   const value = Array.isArray(current) ? current.join(', ') : current ?? ''
   return <input aria-label="Your answer" className="quiz-input" value={String(value)} onChange={(event) => onAnswer(question.question_type === 'FILL_IN_THE_BLANK' ? event.target.value.split(',').map((item) => item.trim()) : question.question_type === 'NUMERICAL' ? Number(event.target.value) : event.target.value)} placeholder={question.question_type === 'FILL_IN_THE_BLANK' ? 'Enter answers separated by commas' : 'Your answer'} />
-}
-
-function SafeQuestionPrompt({ value }: { value: string }) {
-  const lines = value.split('\n')
-  let inCode = false
-  return <div className="question-prompt">{lines.map((line, lineIndex) => {
-    if (line.trim().startsWith('```')) { inCode = !inCode; return null }
-    if (inCode) return <pre key={lineIndex}><code>{line}</code></pre>
-    const list = line.match(/^\s*[-*]\s+(.*)$/)
-    const inline = line.split(/(`[^`]+`)/g).map((part, index) => part.startsWith('`') && part.endsWith('`') ? <code key={index}>{part.slice(1, -1)}</code> : part)
-    return list ? <li key={lineIndex}>{list[1]}</li> : <div key={lineIndex}>{inline}</div>
-  })}</div>
 }
 
 function answerLabel(question: QuizQuestion | undefined, value: unknown): string {
@@ -81,6 +72,7 @@ function answerLabel(question: QuizQuestion | undefined, value: unknown): string
 
 function PracticePage() {
   const [params,setParams]=useSearchParams()
+  const course=params.get('course')
   const collection=params.get('collection')
   const sid=params.get('session')
   const [draft,setDraft]=useState<unknown>(undefined)
@@ -117,26 +109,27 @@ function PracticePage() {
     return () => window.clearInterval(interval)
   }, [session?.id, session?.deadline_at, session?.state, session?.remaining_seconds])
   const ensureSynthetic = async () => { setBusy(true); setError(''); try { await createSyntheticQuiz(); await load() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Synthetic quiz creation failed') } finally { setBusy(false) } }
-  function show(id:string){setParams(collection?{session:id,collection}:{session:id})}
+  function show(id:string){setParams(course?{course,session:id}:collection?{session:id,collection}:{session:id})}
   async function action(fn:()=>Promise<void>){
     setBusy(true);setError('')
     try{await fn()}catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}
   }
   const begin=(quiz:Quiz)=>action(async()=>show((await startQuiz(quiz.id,quiz.feedback_policy==='IMMEDIATE'?mode:'ASSESSMENT')).id))
-  const back=collection?<Link to={'/vocabulary?collection='+encodeURIComponent(collection)}>Back to vocabulary</Link>:<button className="secondary" onClick={()=>setParams({})}>Back to quiz library</button>
+  const back=course?<Link to={'/courses?id='+encodeURIComponent(course)}>Back to course</Link>:collection?<Link to={'/vocabulary?collection='+encodeURIComponent(collection)}>Back to vocabulary</Link>:<button className="secondary" onClick={()=>setParams({})}>Back to quiz library</button>
   const problem=error&&<div role="alert" className="error-banner">{error}</div>
-  if(result && session)return <Page title="Practice result" eyebrow="Deterministic assessment">
+  if(result && session)return <Page title="Practice result" eyebrow="Assessment">
     {problem}<div className="card result-card">
     <div className="result-score">{!result.is_final?'Pending review':result.percentage==null?'Unscored':result.percentage.toFixed(0)+'%'}</div>
     <p>{!result.is_final?'Provisional · ':''}{result.earned_points} / {result.max_points} points</p>
-    <div className="result-stats"><span>Correct <strong>{result.correct_count}</strong></span><span>Incorrect <strong>{result.incorrect_count}</strong></span><span>Unanswered <strong>{result.unanswered_count}</strong></span><span>Pending <strong>{result.pending_count}</strong></span></div>
+    <div className="result-stats"><span>Correct <strong>{result.correct_count}</strong></span><span>Incorrect <strong>{result.incorrect_count}</strong></span><span>Unanswered <strong>{result.unanswered_count}</strong></span>{result.items.some(i=>i.status==='PARTIAL')&&<span>Partial <strong>{result.items.filter(i=>i.status==='PARTIAL').length}</strong></span>}<span>Pending <strong>{result.pending_count}</strong></span></div>
     <div className="v-actions">{back}<button className="secondary" disabled={busy} onClick={()=>void action(async()=>show((await retakeQuiz(session.id)).id))}>Retake</button></div>
     <div className="result-items">{result.items.map(item=>{
       const q=session.questions.find(row=>row.id===item.session_question_id)
-      return <article key={item.session_question_id}><strong>{item.status}</strong><h3>{q?.prompt}</h3>
+      return <article key={item.session_question_id}><strong>{item.status}</strong><RichContent text={q?.prompt??''}/>
         <p>Your answer · {answerLabel(q,item.answer)}</p>
         {item.correct_answer!=null&&<p>Accepted · {answerLabel(q,item.correct_answer)}</p>}
-        {item.source&&<details><summary>Source reference</summary>{JSON.stringify(item.source)}</details>}{item.explanation&&<small>{item.explanation}</small>}</article>
+        {item.source&&<details><summary>Source reference</summary>{JSON.stringify(item.source)}</details>}{item.explanation&&<RichContent text={item.explanation}/>}
+        {q&&['ESSAY','CODE_WRITING','CODE_ANALYSIS'].includes(q.question_type)&&item.status!=='UNANSWERED'&&<Assessment id={q.id} max={q.max_points} pending={item.status==='PENDING'} refresh={async()=>setResult(await getQuizResults(session.id))}/>}</article>
     })}</div></div></Page>
   if(session){
     const question=session.questions[index]
@@ -154,7 +147,7 @@ function PracticePage() {
       {problem}
       {expired?<><p>This quiz expired. Saved answers were preserved.</p><button className="primary" onClick={()=>void action(async()=>setResult(await getQuizResults(session.id)))}>View results</button></>:
       <div className="card quiz-card"><div className="quiz-type">{question.question_type.replace(/_/g,' ')}</div>
-      <SafeQuestionPrompt value={question.prompt}/>
+      <RichContent text={question.prompt}/>
       <fieldset style={{border:0,padding:0,minWidth:0}} disabled={busy||confirming}>
       <QuestionInput question={draft===undefined?question:{...question,answer:draft}} onAnswer={value=>{
         if(['TRUE_FALSE','SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(question.question_type))void action(()=>save(value))
@@ -164,7 +157,7 @@ function PracticePage() {
       </fieldset>
       {draft===undefined&&question.feedback_status&&<div role="status" className="quiz-feedback"><strong>{question.feedback_status}</strong>
       {question.feedback_correct_answer!=null&&<span>Accepted · {answerLabel(question,question.feedback_correct_answer)}</span>}
-      {question.feedback_explanation}</div>}
+      {question.feedback_explanation&&<RichContent text={question.feedback_explanation}/>}</div>}
       <div className="quiz-navigation"><button className="secondary" disabled={busy||!index} onClick={()=>void move(index-1)}>Previous</button>
       {index<session.questions.length-1?<button className="primary" disabled={busy} onClick={()=>void move(index+1)}>Next</button>:
       <button className="primary" disabled={busy||confirming} onClick={()=>void action(async()=>{if(draft!==undefined)await save(draft);setConfirming(true)})}>Submit quiz</button>}</div>
@@ -180,5 +173,5 @@ function PracticePage() {
 
 export default function App() {
   const location = useLocation()
-  return <div className="app"><aside className="sidebar"><div className="brand"><div className="logo">S</div><div><strong>StudyForge</strong><small>Learn from your material</small></div></div><nav>{navigation.map(([path, label, icon]) => <NavLink key={path} to={path} className={({ isActive }) => isActive ? 'active' : ''}><span>{icon}</span>{label}</NavLink>)}</nav><div className="sidebar-foot"><span className="status-dot" />Local workspace<div className="version">Foundation · v0.1</div></div></aside><div className="content"><header><span className="mobile-title">{navigation.find(([path]) => path === location.pathname)?.[1] ?? 'StudyForge'}</span><span className="header-note">Document-first learning</span><button className="avatar" aria-label="Profile">L</button></header><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<Settings />} /><Route path="/documents" element={<DocumentsPage />} /><Route path="/courses" element={<Placeholder title="Courses" eyebrow="Structured learning" text="Generated courses will appear here." action="Create a course" />} /><Route path="/vocabulary" element={<Vocabulary />} /><Route path="/practice" element={<PracticePage />} /><Route path="/review" element={<Placeholder title="Review" eyebrow="Targeted learning" text="Incorrect answers and weak areas will be collected here." action="View review queue" />} /><Route path="/statistics" element={<Placeholder title="Statistics" eyebrow="Learning progress" text="Your meaningful progress will appear after your first session." action="Start learning" />} /></Routes></div></div>
+  return <div className="app"><aside className="sidebar"><div className="brand"><div className="logo">S</div><div><strong>StudyForge</strong><small>Learn from your material</small></div></div><nav>{navigation.map(([path, label, icon]) => <NavLink key={path} to={path} className={({ isActive }) => isActive ? 'active' : ''}><span>{icon}</span>{label}</NavLink>)}</nav><div className="sidebar-foot"><span className="status-dot" />Local workspace<div className="version">Foundation · v0.1</div></div></aside><div className="content"><header><span className="mobile-title">{navigation.find(([path]) => path === location.pathname)?.[1] ?? 'StudyForge'}</span><span className="header-note">Document-first learning</span><button className="avatar" aria-label="Profile">L</button></header><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<Settings />} /><Route path="/documents" element={<DocumentsPage />} /><Route path="/courses" element={<Courses />} /><Route path="/vocabulary" element={<Vocabulary />} /><Route path="/practice" element={<PracticePage />} /><Route path="/review" element={<Pending />} /><Route path="/statistics" element={<Placeholder title="Statistics" eyebrow="Learning progress" text="Your meaningful progress will appear after your first session." action="Start learning" />} /></Routes></div></div>
 }

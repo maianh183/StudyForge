@@ -16,3 +16,23 @@ Implemented on `feat/phase-4-vocabulary-learning` from the synchronized closure 
 
 ## Phase 5
 Course Learning and Real AI Integration is authorized on `feat/phase-5-course-learning`. Live billable verification requires separate authorization. No merge or Phase 6 work is authorized.
+
+- **5A** 12 failures reproduced before fixes. All 36 focused regression, vocabulary and quiz tests now pass. Reverse prompts, Vocabulary component size, borderless and merged PDFs, OCR, synchronous document processing and spaced repetition remain deferred.
+
+- **5B** Shared Markdown/GFM, highlight.js and KaTeX renderer. TypeScript, ESLint and 4 focused rendering and practice tests passed.
+
+- **5C** Fixed-host HTTP adapters, task routing, consent, attempt reservations, source preparation, Settings and startup recovery. 19 backend checks and 3 app tests passed plus TypeScript and ESLint. Live OpenAI and Gemini NOT VERIFIED.
+
+- **5D** Persistent ordered chapters and lessons, document guards, library, outline review and job feedback. 7 course and migration checks plus 3 shell tests passed. Invalid output no longer cools down unrelated tasks.
+
+- **5E** Individual and selected chapter drafts, source-linked reader, completion and preserved edits. Four course tests and two renderer tests passed with lint and type checks.
+
+- **5F** Two exercise producers, answer provenance, approval, filtered chapter and final quizzes. All 28 focused course, vocabulary and quiz checks and 2 player tests passed with lint and type checks.
+
+- **5G** Pending review queue, human decisions, grade revisions, aggregate recalculation and bounded suggestions. Six grading and migration tests and three review/player checks passed. Mock demonstrates reference word coverage only.
+
+- **5H** Integration gates passed on 2027-01-02. 91 pytest, 21 Vitest, 10 API checks, Ruff, compilation, migration to 0008_reviews, TypeScript, ESLint, production build and Edge scenarios A–C and E–G. Scenario D passed with simulated HTTP. Corrected a late outline fetch that could overwrite early edits. See README for reproduction and the live acceptance procedure.
+
+**Owner review pending — CONDITIONAL GO.** Verified implementation through `a4c50d3` on `feat/phase-5-course-learning`. The Phase 5 migration head is `0008_reviews`. OpenAI and Gemini are implemented and tested through mocked HTTP. Live connectivity and real billing remain **NOT VERIFIED** pending explicit authorization. No Phase 5 merge or Phase 6 work has started. See [the phase report](PHASE_REPORTS.md) and [verification procedure](README.md#external-provider-configuration-and-verification).
+
+The verified feature branch and review report were pushed. GitHub returned HTTP 403 on the single PR creation attempt. [Manual PR creation is required](https://github.com/maianh183/StudyForge/compare/main...feat/phase-5-course-learning?expand=1).

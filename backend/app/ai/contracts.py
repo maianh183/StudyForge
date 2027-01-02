@@ -33,6 +33,10 @@ class ProviderErrorCategory(StrEnum):
     INVALID_REQUEST = "INVALID_REQUEST"
     SAFETY_POLICY = "SAFETY_POLICY"
     AUTHENTICATION = "AUTHENTICATION"
+    MISSING_CREDENTIALS = "MISSING_CREDENTIALS"
+    UNSUPPORTED_MODEL = "UNSUPPORTED_MODEL"
+    INVALID_OUTPUT = "INVALID_OUTPUT"
+    LIMIT = "LIMIT"
     UNKNOWN = "UNKNOWN"
 
 
@@ -72,6 +76,10 @@ class ProviderStatus(BaseModel):
     available: bool
     model: str
     capabilities: list[ProviderCapability] = Field(default_factory=list)
+    tasks: list[TaskCategory] = Field(default_factory=lambda: list(TaskCategory))
+    context_limit: int | None = None
+    output_limit: int | None = None
+    temporarily_unavailable: bool = False
     detail: str | None = None
 
 
@@ -112,4 +120,15 @@ class AIProvider(ABC):
     def status(self) -> ProviderStatus:
         configured = self.is_configured()
         operational = self.is_operational()
-        return ProviderStatus(provider=self.name, registered=self.registered, configured=configured, enabled=configured, implemented=self.implemented, operational=operational, available=operational, model=self.model, capabilities=list(self.capabilities()), detail=None if operational else "Provider is not operational")
+        return ProviderStatus(
+            provider=self.name,
+            registered=self.registered,
+            configured=configured,
+            enabled=configured,
+            implemented=self.implemented,
+            operational=operational,
+            available=operational,
+            model=self.model,
+            capabilities=list(self.capabilities()),
+            detail=None if operational else "Provider is not operational",
+        )

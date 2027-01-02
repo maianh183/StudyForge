@@ -2,43 +2,21 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.ai.contracts import ProviderStatus
-from app.ai.providers import GeminiProvider, MockAIProvider, OpenAIProvider
-from app.ai.router import AIProviderRouter
 from app.core.config import Settings, get_settings
 from app.db import get_db
 from app.documents.schemas import DocumentContentResponse, DocumentResponse, DocumentUploadResponse, PasteTextRequest, RenameDocumentRequest
 from app.documents.service import DocumentService, DocumentValidationError
-from app.models import Document
+from app.models import Document, CourseSource
 from app.quiz.schemas import AnswerRequest, AssessmentResultResponse, QuestionCreate, QuestionResponse, QuizCreate, QuizResponse, QuizSessionResponse, StartSessionRequest
 from app.quiz.service import QuizService, QuizServiceError
 
 router = APIRouter(prefix="/api")
 
 
-def build_router(settings: Settings) -> AIProviderRouter:
-    providers = {
-        "mock": MockAIProvider(),
-        "openai": OpenAIProvider(settings.openai_api_key, settings.openai_model),
-        "gemini": GeminiProvider(settings.gemini_api_key, settings.gemini_model),
-    }
-    return AIProviderRouter(providers, primary=settings.ai_primary_provider, fallbacks=settings.fallback_providers, allow_paid_fallback=settings.ai_allow_paid_fallback, max_retries=settings.ai_max_retries)
-
-
 @router.get("/health")
 def health(db: Session = Depends(get_db)) -> dict[str, str]:
     db.execute(text("SELECT 1"))
     return {"status": "ok", "service": "studyforge-api"}
-
-
-@router.get("/ai/providers", response_model=list[ProviderStatus])
-def provider_status(settings: Settings = Depends(get_settings)) -> list[ProviderStatus]:
-    return [provider.status() for provider in build_router(settings).providers.values()]
-
-
-@router.get("/ai/settings")
-def ai_settings(settings: Settings = Depends(get_settings)) -> dict[str, object]:
-    return {"primary_provider": settings.ai_primary_provider, "fallback_providers": settings.fallback_providers, "allow_paid_fallback": settings.ai_allow_paid_fallback, "max_retries": settings.ai_max_retries, "request_timeout_seconds": settings.ai_request_timeout_seconds}
 
 
 def document_service(settings: Settings = Depends(get_settings)) -> DocumentService:
@@ -106,6 +84,8 @@ def rename_document(document_id: str, request: RenameDocumentRequest, db: Sessio
 
 @router.post("/documents/{document_id}/retry", response_model=DocumentResponse)
 def retry_document(document_id: str, db: Session = Depends(get_db), service: DocumentService = Depends(document_service)) -> DocumentResponse:
+    if db.scalar(select(CourseSource).where(CourseSource.document_id==document_id)):
+        raise HTTPException(409,"This document is linked to a course. Remove the course first.")
     document = get_document(document_id, db)
     try:
         return service._response(service.retry(db, document))
@@ -115,6 +95,8 @@ def retry_document(document_id: str, db: Session = Depends(get_db), service: Doc
 
 @router.delete("/documents/{document_id}", status_code=204)
 def delete_document(document_id: str, db: Session = Depends(get_db), service: DocumentService = Depends(document_service)) -> None:
+    if db.scalar(select(CourseSource).where(CourseSource.document_id==document_id)):
+        raise HTTPException(409,"This document is linked to a course. Remove the course first.")
     document = get_document(document_id, db)
     service.delete(db, document)
 

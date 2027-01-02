@@ -42,6 +42,9 @@ def languages(collection, entry, direction):
 
 
 def plan(collection, rows, config, progress):
+    def canonical(value):
+        return normalize_text(value,form="NFC",case_sensitive=config.case_sensitive)
+
     selected = set(config.entry_ids)
     if selected.difference(e.id for e in rows):
         raise HTTPException(422, "Selection contains unknown entries")
@@ -56,9 +59,9 @@ def plan(collection, rows, config, progress):
             pair = languages(collection, entry, direction)
             answers = values(entry, target)
             for answer in answers:
-                pools[pair].setdefault(key(answer), answer)
+                pools[pair].setdefault(canonical(answer), answer)
             for prompt in values(entry, source):
-                valid[pair, key(prompt)].update(dict.fromkeys(answers))
+                valid[pair, canonical(prompt)].update(dict.fromkeys(answers))
         for entry in rows:
             if (selected and entry.id not in selected) or (
                 config.groups and entry.data["group"] not in config.groups
@@ -73,7 +76,7 @@ def plan(collection, rows, config, progress):
                 continue
             prompt = prompts[0]
             pair = languages(collection, entry, direction)
-            accepted = list(valid[pair, key(prompt)])
+            accepted = list(valid[pair, canonical(prompt)])
             pool = pools[pair]
             context = dict(
                 collection_id=collection.id,
@@ -96,7 +99,7 @@ def plan(collection, rows, config, progress):
                 )
             choice = config.format == "choice" or (config.format == "mixed" and len(output) % 2 == 0)
             if choice:
-                excluded = set(map(key, accepted))
+                excluded = set(map(canonical, accepted))
                 distractors = [v for k, v in pool.items() if k not in excluded]
                 if distractors:
                     rng = random.Random(f"{config.seed}:{entry.id}:{direction}")
