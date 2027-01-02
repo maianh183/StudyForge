@@ -108,6 +108,8 @@ Upgrade the local database from `backend/` with `python -m alembic upgrade head`
 
 ## Course Learning
 
+Phase 5 is approved for local use and merged via [PR #3](https://github.com/maianh183/StudyForge/pull/3). Live verification remains outstanding.
+
 1. Run a single API process on loopback. Open **Documents** to upload or paste processed text, then open **Courses → Create a course**. Choose a title, learning objectives and up to ten processed sources. Review the provider and sharing settings before generation. No key is needed for mock mode.
 2. Generate an outline, check repeated passages, rename or reorder chapters and lessons, add or remove items and expand assigned blocks to change sources. Save the draft or approve it. Approval locks structure. Title, objectives and description remain editable. To redesign an approved course, create another proposal with a distinct title.
 3. Choose a chapter and lesson. Generate a draft for one lesson or the missing lessons in that chapter. Review sources, limitations and supplemental sections. Publish to replace content. Previous published versions remain readable. Reopening a lesson uses saved content. Mark completion explicitly. Publish edits before navigating or regenerating to avoid losing unsaved form changes.

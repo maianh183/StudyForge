@@ -947,3 +947,9 @@ Owner review is required for acceptance and any merge. Review the retention poli
 ### Delivery amendment — 2027-01-02
 
 The feature branch and report through `9400f8268412a8ed505319a4d8d8592f79c9d38f` were pushed and verified against origin. A filename and common credential pattern check of the working files and 278 blobs reachable from that tip found no matching sensitive artifacts. This is a limited pattern check. GitHub rejected the single pull request creation attempt with HTTP 403, “Resource not accessible by integration”. No retry was attempted. [Open the manual comparison to create the PR](https://github.com/maianh183/StudyForge/compare/main...feat/phase-5-course-learning?expand=1). Main remains at `e880a10`. No merge was performed.
+
+## Amendment — Phase 5 Owner Approval and Manual Merge — 2027-01-02
+
+**APPROVED and CLOSED for local implementation.** GitHub confirms [PR #3](https://github.com/maianh183/StudyForge/pull/3) was merged into main at `080f13bb48c89326b45d64253ab8d53aa61a4000`. Parents were `e880a10` and `b049e70`. The merge tree matches the reviewed feature tip exactly. Local main fast-forwarded cleanly. The manual merge resolves the historical PR permission issue for Phase 5.
+
+Post-merge verification exited 0. Root `python -m pytest -q --tb=short` passed 91 tests including populated migration preservation, with one Starlette multipart warning. Ruff and compileall passed. Fresh Alembic upgrade and current reached `0008_reviews`. The ten API smoke checks listed above returned 200. Frontend typecheck, lint, 21 tests and production build passed with a JS chunk size warning. `node scripts/phase5.cjs` passed in Edge with temporary SQLite including restart and vocabulary checks. Live OpenAI and Gemini remain **NOT VERIFIED**. The owner accepts this limitation for continued local development and authorizes Phase 6 on a separate branch. No billable API use is authorized.
